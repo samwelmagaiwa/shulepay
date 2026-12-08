@@ -51,10 +51,14 @@ class UserSettingsController extends Controller
             'phone' => ['sometimes', 'string', 'regex:/^(\+?255|0)[67]\d{8}$/'],
         ];
 
-        // Password change requires current_password
-        if ($request->filled('password')) {
+        // A new password, or a new phone (where sign-in codes are sent), needs the current password: a stolen
+        // session alone must not be able to take the account over.
+        $phoneChanges = $request->filled('phone') && $request->input('phone') !== $user->phone;
+        if ($request->filled('password') || $phoneChanges) {
             $rules['current_password'] = 'required|string';
-            $rules['password'] = 'required|string|min:8|confirmed';
+        }
+        if ($request->filled('password')) {
+            $rules['password'] = ['required', 'string', Password::min(8)->letters()->numbers(), 'confirmed'];
         }
 
         $data = $request->validate($rules);
@@ -69,6 +73,11 @@ class UserSettingsController extends Controller
         }
 
         $user->update($data);
+
+        if (isset($data['password'])) {
+            // A new password signs every other device out, as change-password does
+            $user->tokens()->when($user->currentAccessToken()?->id, fn ($q, $id) => $q->where('id', '!=', $id))->delete();
+        }
 
         return response()->json(['message' => __('Your details have been updated.'), 'user' => [
             'id' => $user->id,
@@ -122,6 +131,13 @@ class UserSettingsController extends Controller
         $current = (bool) $user->{'2fa_enabled'};
 
         if ($current) {
+            // Turning 2FA off needs the password: otherwise a stolen session could strip the second factor.
+            $request->validate(['current_password' => 'required|string']);
+            if (! Hash::check($request->input('current_password'), $user->password)) {
+                throw ValidationException::withMessages([
+                    'current_password' => [__('The current password is incorrect.')],
+                ]);
+            }
             $user->update(['2fa_enabled' => false]);
 
             return response()->json(['enabled' => false, 'message' => __('Two-factor authentication has been turned off.')]);

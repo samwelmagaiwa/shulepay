@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Accountant;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\ExpenseCategory;
+use App\Support\SchoolScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,6 +19,9 @@ class ExpenseCategoryController extends Controller
             $query->where(function ($q) use ($school) {
                 $q->whereNull('school_id')->orWhere('school_id', $school->id);
             });
+        } elseif ($ids = SchoolScope::ids($request->user())) {
+            // "All schools": shared categories plus those of the schools this user may read, not everyone's.
+            $query->where(fn ($q) => $q->whereNull('school_id')->orWhereIn('school_id', $ids));
         }
 
         if ($request->filled('type')) {
@@ -47,6 +51,8 @@ class ExpenseCategoryController extends Controller
 
     public function update(Request $request, ExpenseCategory $expenseCategory): JsonResponse
     {
+        $this->authorizeChange($request, $expenseCategory);
+
         $data = $request->validate([
             'name' => 'sometimes|required|string|max:255',
             'type' => 'sometimes|required|in:operational,capital,staff,other',
@@ -60,8 +66,10 @@ class ExpenseCategoryController extends Controller
         return response()->json($expenseCategory);
     }
 
-    public function destroy(ExpenseCategory $expenseCategory): JsonResponse
+    public function destroy(Request $request, ExpenseCategory $expenseCategory): JsonResponse
     {
+        $this->authorizeChange($request, $expenseCategory);
+
         // expenses.category_id is a plain constrained() foreign key, so MySQL
         // RESTRICTs the delete and throws — which surfaced as a bare HTTP 500
         // "Server Error". Checking first turns that into an answer the person
@@ -82,5 +90,21 @@ class ExpenseCategoryController extends Controller
         $expenseCategory->delete();
 
         return response()->json(['message' => __('Category deleted.')]);
+    }
+
+    /**
+     * A school's own category may be changed only by someone who works in that school. A shared category
+     * (no school) is used by every school, so only an owner or superadmin may change it.
+     */
+    private function authorizeChange(Request $request, ExpenseCategory $category): void
+    {
+        $user = $request->user();
+        if ($category->school_id === null) {
+            abort_unless($user->isOwner(), 403, __('Access denied.'));
+
+            return;
+        }
+
+        SchoolScope::authorize($user, (int) $category->school_id);
     }
 }

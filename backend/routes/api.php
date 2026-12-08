@@ -484,7 +484,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('sms/logs', [SmsController::class, 'logs']);
 
         // ── Phase 5: Academics & Missing Modules ──────────────────
-        Route::apiResource('attendances', AttendanceController::class);
+        // (The old apiResource('attendances') was removed: the controller has none of its methods, so every
+        // one of those routes could only answer 500. Registers go through attendance/register and bulk-mark.)
 
         // Transport
         Route::prefix('transport')->group(function () {

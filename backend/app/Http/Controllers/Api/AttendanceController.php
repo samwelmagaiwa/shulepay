@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\Sms\SmsService;
 use App\Services\Sms\SmsTemplates;
+use App\Support\SchoolScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -33,6 +34,7 @@ class AttendanceController extends Controller
 
         $class = SchoolClass::findOrFail($classId);
         $schoolId = $class->school_id;
+        SchoolScope::authorize($request->user(), (int) $schoolId);
 
         // Get active enrollments for this class
         $enrollments = Enrollment::where('school_class_id', $classId)
@@ -92,6 +94,15 @@ class AttendanceController extends Controller
         $date = $request->date;
         $records = $request->records;
         $schoolId = SchoolClass::findOrFail($classId)->school_id;
+        SchoolScope::authorize($request->user(), (int) $schoolId);
+
+        // Only pupils actively enrolled in this class can be marked on its register: otherwise any pupil of any
+        // school could be written into it (and their absence texted out) by id.
+        $enrolled = Enrollment::where('school_class_id', $classId)->where('school_id', $schoolId)
+            ->where('status', 'active')->pluck('student_id')->map(fn ($id) => (int) $id)->all();
+        $strangers = collect($records)->pluck('student_id')->map(fn ($id) => (int) $id)->diff($enrolled);
+        abort_if($strangers->isNotEmpty(), 422, __('Some pupils on this register are not enrolled in this class.'));
+
         $saved = [];
 
         // What was recorded before: sending the same register again must not alert anyone a second time.
@@ -235,6 +246,14 @@ class AttendanceController extends Controller
             'from_date' => 'required|date',
             'to_date' => 'required|date|after_or_equal:from_date',
         ]);
+
+        // Student has no automatic school scope: the pupil must belong to a school this user may read.
+        $schoolIds = Enrollment::where('student_id', $request->student_id)->pluck('school_id')->map(fn ($id) => (int) $id);
+        abort_unless(
+            $schoolIds->contains(fn ($id) => $request->user()->canAccessSchool($id)),
+            403,
+            __('Access denied.')
+        );
 
         $records = Attendance::where('student_id', $request->student_id)
             ->whereBetween('date', [$request->from_date, $request->to_date])

@@ -116,8 +116,10 @@ class SchoolController extends Controller
     }
 
     /** DELETE /api/schools/{school} — owner only; soft-deactivates instead of hard delete */
-    public function destroy(School $school): JsonResponse
+    public function destroy(Request $request, School $school): JsonResponse
     {
+        $this->authorizeManage($request, $school);
+
         // Hard delete only if school has no enrollments
         if ($school->enrollments()->exists()) {
             $school->update(['is_active' => false]);
@@ -163,11 +165,22 @@ class SchoolController extends Controller
     }
 
     /** PATCH /api/schools/{school}/toggle-status — owner only */
-    public function toggleStatus(School $school): JsonResponse
+    public function toggleStatus(Request $request, School $school): JsonResponse
     {
+        $this->authorizeManage($request, $school);
+
         $school->update(['is_active' => ! $school->is_active]);
         AuditLogger::log('school.status_toggled', $school, ['is_active' => $school->is_active]);
 
         return response()->json(new SchoolResource($school));
+    }
+
+    /**
+     * Deactivating or deleting a school is limited to schools the user can act on: the route is open to every
+     * owner, and without this an owner of one school could switch off any other school by its id.
+     */
+    private function authorizeManage(Request $request, School $school): void
+    {
+        abort_unless($request->user()?->canAccessSchool($school->id), 403, __('Access denied.'));
     }
 }

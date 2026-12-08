@@ -122,7 +122,7 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): JsonResponse
     {
-        abort_unless($user->school_id === auth()->user()->school_id, 403, __('Forbidden.'));
+        $this->authorizeManage($user);
 
         $data = $request->validate([
             'name' => 'sometimes|required|string|max:255',
@@ -143,11 +143,17 @@ class UserController extends Controller
         if (isset($data['password'])) {
             $user->password = Hash::make($data['password']);
             $user->must_change_password = true;
+            $passwordReset = true;
         }
         if (isset($data['phone'])) {
             $user->phone = $data['phone'];
         }
         $user->save();
+
+        // A reset password ends every session that was signed in with the old one.
+        if (! empty($passwordReset)) {
+            $user->tokens()->delete();
+        }
 
         if (isset($data['role'])) {
             $this->validateRoleForSchool($data['role'], $user->school_id);
@@ -164,6 +170,8 @@ class UserController extends Controller
 
     public function destroy(User $user): JsonResponse
     {
+        $this->authorizeManage($user);
+
         if (auth()->id() === $user->id) {
             return response()->json(['message' => __('Cannot delete your own account.')], 422);
         }
@@ -175,5 +183,24 @@ class UserController extends Controller
         $user->delete();
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * An owner manages only the staff of their own school, and never a superadmin. Without this, destroy() let
+     * any owner delete any account by id, and update() matched two users who both had no school (null === null).
+     */
+    private function authorizeManage(User $user): void
+    {
+        $actor = auth()->user();
+        if ($actor->isSuperAdmin()) {
+            return;
+        }
+
+        abort_if($user->isSuperAdmin(), 403, __('Forbidden.'));
+        abort_unless(
+            $actor->school_id !== null && (int) $user->school_id === (int) $actor->school_id && $user->school_id !== null,
+            403,
+            __('Forbidden.')
+        );
     }
 }

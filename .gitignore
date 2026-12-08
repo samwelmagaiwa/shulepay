@@ -12,3 +12,9 @@ Thumbs.db
 
 # server backups (database dumps, .env copies) — never commit
 /backups/
+
+# Local Claude Code permissions — they record the commands run, passwords included. Never commit.
+.claude/settings.local.json
+# Deploy output and local database dumps
+deploy.log
+*.sql

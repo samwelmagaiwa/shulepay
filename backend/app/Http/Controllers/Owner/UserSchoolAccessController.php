@@ -16,6 +16,8 @@ class UserSchoolAccessController extends Controller
     /** GET /user-school-access/{user} — list accessible schools for a user */
     public function show(User $user): JsonResponse
     {
+        $this->authorizeTarget($user);
+
         $schools = $user->accessibleSchools()->select('schools.id', 'schools.name', 'schools.level')->get();
 
         return response()->json([
@@ -42,6 +44,7 @@ class UserSchoolAccessController extends Controller
         if (! $actor->hasRole('superadmin') && ! $actor->canAccessSchool($school->id)) {
             return response()->json(['message' => __('You do not have access to grant access to this school.')], 403);
         }
+        $this->authorizeTarget($user);
 
         // Ensure multi_school is not in forbidden_permissions (would block the permission check)
         $forbidden = $user->forbidden_permissions ?? [];
@@ -74,6 +77,12 @@ class UserSchoolAccessController extends Controller
     /** DELETE /user-school-access/{user}/{school} — revoke access to a school */
     public function revoke(User $user, School $school): JsonResponse
     {
+        $actor = auth()->user();
+        if (! $actor->isSuperAdmin() && ! $actor->canAccessSchool($school->id)) {
+            return response()->json(['message' => __('You do not have access to grant access to this school.')], 403);
+        }
+        $this->authorizeTarget($user);
+
         $user->accessibleSchools()->detach($school->id);
 
         // If no extra schools remain and primary school covers it, revoke the permission
@@ -94,5 +103,20 @@ class UserSchoolAccessController extends Controller
             'has_multi_school' => $hasMulti,
             'accessible_schools' => $user->accessibleSchools()->select('schools.id', 'schools.name', 'schools.level')->get(),
         ]);
+    }
+
+    /**
+     * An owner may only change school access for staff whose own school they can act on, and never for a
+     * superadmin. Without this an owner could revoke anyone's access anywhere, or pull a stranger into their school.
+     */
+    private function authorizeTarget(User $user): void
+    {
+        $actor = auth()->user();
+        if ($actor->isSuperAdmin()) {
+            return;
+        }
+
+        abort_if($user->isSuperAdmin(), 403, __('Forbidden.'));
+        abort_unless($user->school_id && $actor->canAccessSchool((int) $user->school_id), 403, __('Forbidden.'));
     }
 }

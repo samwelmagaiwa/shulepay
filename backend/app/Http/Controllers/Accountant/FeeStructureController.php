@@ -7,6 +7,7 @@ use App\Models\AcademicYear;
 use App\Models\FeeStructure;
 use App\Models\SchoolClass;
 use App\Models\Term;
+use App\Support\SchoolScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -15,6 +16,8 @@ class FeeStructureController extends Controller
     public function index(Request $request): JsonResponse
     {
         $structures = FeeStructure::with(['school', 'schoolClass', 'academicYear', 'term', 'feeItems'])
+            // FeeStructure carries no automatic school scope: list only the schools this user may read.
+            ->when(SchoolScope::ids($request->user()), fn ($q, $ids) => $q->whereIn('school_id', $ids))
             ->when($request->school_id, fn ($q) => $q->where('school_id', $request->school_id))
             ->when($request->academic_year_id, fn ($q) => $q->where('academic_year_id', $request->academic_year_id))
             ->when($request->term_id, fn ($q) => $q->where('term_id', $request->term_id))
@@ -45,6 +48,8 @@ class FeeStructureController extends Controller
             'items.*.amount_cents' => 'required|integer|min:0',
             'items.*.is_optional' => 'boolean',
         ]);
+
+        $this->authorizeSchoolAndClass($request, (int) $data['school_id'], (int) $data['school_class_id']);
 
         $existing = FeeStructure::where([
             'school_id' => $data['school_id'],
@@ -92,6 +97,8 @@ class FeeStructureController extends Controller
             'full_tuition_cents' => 'required|integer|min:100',
             'installments_count' => ['required', 'integer', 'in:'.implode(',', self::VALID_INSTALLMENTS)],
         ]);
+
+        $this->authorizeSchoolAndClass($request, (int) $data['school_id'], (int) $data['school_class_id']);
 
         $year = AcademicYear::with(['terms' => fn ($q) => $q->orderBy('id')])->findOrFail($data['academic_year_id']);
         $terms = $year->terms;
@@ -153,13 +160,17 @@ class FeeStructureController extends Controller
         ], 201);
     }
 
-    public function show(FeeStructure $feeStructure): JsonResponse
+    public function show(Request $request, FeeStructure $feeStructure): JsonResponse
     {
+        SchoolScope::authorize($request->user(), (int) $feeStructure->school_id);
+
         return response()->json($feeStructure->load(['school', 'schoolClass', 'academicYear', 'term', 'feeItems']));
     }
 
     public function update(Request $request, FeeStructure $feeStructure): JsonResponse
     {
+        SchoolScope::authorize($request->user(), (int) $feeStructure->school_id);
+
         $data = $request->validate([
             'items' => 'required|array|min:1',
             'items.*.id' => 'nullable|exists:fee_items,id',
@@ -192,11 +203,27 @@ class FeeStructureController extends Controller
         return response()->json($feeStructure->load('feeItems'));
     }
 
-    public function destroy(FeeStructure $feeStructure): JsonResponse
+    public function destroy(Request $request, FeeStructure $feeStructure): JsonResponse
     {
+        SchoolScope::authorize($request->user(), (int) $feeStructure->school_id);
+
         $feeStructure->feeItems()->delete();
         $feeStructure->delete();
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * FeeStructure has no automatic school scope and school_id comes from the request body, which the
+     * SetActiveSchool gate does not read: the school must be one the user may work in, and the class must be its own.
+     */
+    private function authorizeSchoolAndClass(Request $request, int $schoolId, int $classId): void
+    {
+        SchoolScope::authorize($request->user(), $schoolId);
+        abort_unless(
+            (int) SchoolClass::whereKey($classId)->value('school_id') === $schoolId,
+            422,
+            __('The selected class does not belong to this school.')
+        );
     }
 }

@@ -49,6 +49,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('login', fn (Request $request) => [
             Limit::perMinute(5)->by('login|'.strtolower((string) $request->input('email')).'|'.$request->ip()),
             Limit::perMinute(20)->by('login-ip|'.$request->ip()),
+            // Per account from every address together: guessing spread over many addresses stays slow too.
+            Limit::perMinutes(15, 15)->by('login-acct|'.strtolower((string) $request->input('email'))),
         ]);
 
         // Account activation by SMS: a code can be asked for 3 times in 10 minutes per account and address

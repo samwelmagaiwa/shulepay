@@ -157,5 +157,7 @@
     "Your account is ready. You can sign in now.": "Akaunti yako iko tayari. Sasa unaweza kuingia.",
     "This sign-in has expired. Please sign in again.": "Kuingia huku kumeisha muda. Tafadhali ingia tena.",
     "A code was just sent. Please wait a minute before asking for another.": "Msimbo umetumwa sasa hivi. Tafadhali subiri dakika moja kabla ya kuomba mwingine.",
-    "Too many wrong codes. Please sign in again.": "Misimbo mingi isiyo sahihi. Tafadhali ingia tena."
+    "Too many wrong codes. Please sign in again.": "Misimbo mingi isiyo sahihi. Tafadhali ingia tena.",
+    "The selected class does not belong to this school.": "Darasa ulilochagua si la shule hii.",
+    "Some pupils on this register are not enrolled in this class.": "Baadhi ya wanafunzi kwenye daftari hili hawajasajiliwa katika darasa hili."
 }
