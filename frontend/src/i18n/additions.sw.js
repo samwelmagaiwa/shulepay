@@ -363,7 +363,9 @@ export default {
       }
     },
     fuel: {
+      pickVehicle: 'Chagua gari uone rekodi zake za mafuta (lita, odometer) na kuongeza mpya.',
       fromExpenses: {
+        sourceCol: 'Chanzo',
         title: 'Mafuta yaliyonunuliwa (kutoka Matumizi)',
         source: 'Kutoka Matumizi',
         sourceHint: 'Data inatoka kwenye matumizi ya mafuta yaliyorekodiwa kwenye ukurasa wa Matumizi. Yaliyoidhinishwa tu ndiyo yanahesabiwa.',

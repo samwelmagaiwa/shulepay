@@ -18,7 +18,7 @@ export default {
   search: 'Tafuta maelezo, muuzaji, risiti…',
   allModes: 'Yaliyolipwa na mkopo',
   mode: { paid: 'Yamelipwa', credit: 'Mkopo' },
-  col: { receipt: 'Risiti', mode: 'Malipo', recordedBy: 'Aliyeandika' },
+  col: { vehicle: 'Gari', receipt: 'Risiti', mode: 'Malipo', recordedBy: 'Aliyeandika' },
   hint: 'Bofya safu kuichagua · bofya mara mbili kufungua · bofya kulia kwa vitendo',
   reject: 'Kataa',
   rejectTitle: 'Kataa matumizi haya',

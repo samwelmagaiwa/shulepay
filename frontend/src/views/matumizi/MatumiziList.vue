@@ -144,6 +144,7 @@
             <div class="ex-cell">{{ t('expenses.description') }}</div>
             <div class="ex-cell">{{ t('expenses.vendor') }}</div>
             <div class="ex-cell">{{ t('expenses.category') }}</div>
+            <div class="ex-cell">{{ t('expensex.col.vehicle') }}</div>
             <div class="ex-cell">{{ t('expensex.col.mode') }}</div>
             <div class="ex-cell ex-num">{{ t('common.amount') }}</div>
             <div class="ex-cell">{{ t('common.status') }}</div>
@@ -162,11 +163,11 @@
             <div class="ex-cell ex-mono">{{ e.expense_date?.slice(0, 10) }}</div>
             <div class="ex-cell ex-desc">
               <span class="ex-name">{{ e.description }}</span>
-              <span v-if="e.vehicle_plate" class="ex-sub">🚌 {{ e.vehicle_plate }}</span>
               <span v-if="e.receipt_reference" class="ex-sub">#{{ e.receipt_reference }}</span>
             </div>
             <div class="ex-cell">{{ e.vendor || '—' }}</div>
             <div class="ex-cell">{{ e.category_name || '—' }}</div>
+            <div class="ex-cell ex-mono">{{ e.vehicle_plate || '—' }}</div>
             <div class="ex-cell">
               <span class="ex-mode" :class="e.payment_mode === 'credit' ? 'ex-mode--credit' : 'ex-mode--paid'">
                 {{ e.payment_mode === 'credit' ? t('expensex.mode.credit') : t('expensex.mode.paid') }}
@@ -635,13 +636,14 @@ const printColumns = computed(() => [
   { label: t('expensex.col.receipt'), value: r => r.receipt_reference },
   { label: t('expenses.vendor'), value: r => r.vendor },
   { label: t('expenses.category'), value: r => r.category_name },
+  { label: t('expensex.col.vehicle'), value: r => r.vehicle_plate },
   { label: t('expensex.col.mode'), value: r => (r.payment_mode === 'credit' ? t('expensex.mode.credit') : t('expensex.mode.paid')) },
   { label: t('common.status'), value: r => statusLabel(r.status) },
   { label: t('common.amount'), value: r => formatTZS(r.amount_cents), align: 'end' },
 ])
 const printFooter = computed(() => {
   const cents = printRows.value.filter(r => r.status === 'approved').reduce((s, r) => s + (r.amount_cents || 0), 0)
-  return printRows.value.length ? [[t('expensex.cards.spent'), '', '', '', '', '', '', formatTZS(cents)]] : []
+  return printRows.value.length ? [[t('expensex.cards.spent'), '', '', '', '', '', '', '', formatTZS(cents)]] : []
 })
 const printLines = computed(() => {
   const f = filters.value
@@ -743,7 +745,7 @@ onBeforeUnmount(() => {
 /* ── Grid ── */
 .ex-grid-wrap { border: 1px solid #c8d3e0; border-radius: 0 0 4px 4px; background: #fff; font-size: 13px; }
 .ex-scroll { overflow-x: auto; }
-.ex-grid { display: flex; flex-direction: column; min-width: 980px; }
+.ex-grid { display: flex; flex-direction: column; min-width: 1080px; }
 .ex-head, .ex-row {
   display: grid;
   grid-template-columns:
@@ -751,6 +753,7 @@ onBeforeUnmount(() => {
     minmax(170px, 2.2fr)  /* Description + receipt */
     minmax(110px, 1.3fr)  /* Vendor */
     minmax(100px, 1.1fr)  /* Category */
+    minmax(104px, 1fr)    /* Vehicle (plate) */
     minmax(84px, .8fr)    /* Payment */
     minmax(110px, 1.1fr)  /* Amount */
     minmax(92px, .9fr)    /* Status */

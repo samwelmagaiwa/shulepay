@@ -4,6 +4,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '@/services/api'
 import { useNotify } from '@/composables/useNotify'
+import XGrid from '@/components/XGrid.vue'
 
 const props = defineProps({
   /** [{ id, plate_number, make, model }] */
@@ -69,6 +70,26 @@ async function loadExpenseFuel() {
 }
 // shown only when the report spans more than one school ("all schools")
 const manySchools = computed(() => new Set((expenseFuel.value?.vehicles || []).map((v) => v.school_id)).size > 1)
+// Same grids as the Vehicles tab: header, striped rows, a pill for the source.
+const expenseColumns = computed(() => [
+  { key: 'date', label: t('transport.fuel.fromExpenses.date'), w: 'minmax(100px, 1fr)' },
+  { key: 'amount_cents', label: t('transport.fuel.fromExpenses.amount'), w: 'minmax(120px, 1.1fr)', align: 'end' },
+  { key: 'days_since_previous', label: t('transport.fuel.fromExpenses.gap'), w: 'minmax(150px, 1.2fr)', align: 'end' },
+  { key: 'recorded_by', label: t('transport.fuel.fromExpenses.recordedBy'), w: 'minmax(120px, 1.2fr)' },
+  { key: 'source', label: t('transport.fuel.fromExpenses.sourceCol'), w: 'minmax(130px, 1fr)' },
+])
+const logColumns = computed(() => [
+  { key: 'fuelled_on', label: t('transport.fuel.date'), w: 'minmax(110px, 1.1fr)' },
+  { key: 'litres', label: t('transport.fuel.litres'), w: 'minmax(80px, .8fr)', align: 'end' },
+  { key: 'cost_cents', label: t('transport.fuel.cost'), w: 'minmax(120px, 1fr)', align: 'end' },
+  { key: 'odometer_km', label: t('transport.fuel.odometer'), w: 'minmax(100px, 1fr)', align: 'end' },
+  { key: 'km_per_litre', label: t('transport.fuel.kmPerL'), w: 'minmax(80px, .8fr)', align: 'end' },
+  { key: 'station', label: t('transport.fuel.station'), w: 'minmax(110px, 1fr)' },
+])
+const logMenu = () => [
+  { label: '✏️ ' + t('transport.fuel.edit'), run: openForm },
+  { label: '🗑️ ' + t('transport.fuel.delete'), run: remove, danger: true },
+]
 const avgDays = (v) => (v.avg_days_between === null ? '—' : t('transport.fuel.fromExpenses.days', { n: num(v.avg_days_between, 1) }))
 const daysText = (n) => (n === null || n === undefined ? '—' : t('transport.fuel.fromExpenses.days', { n }))
 onMounted(loadExpenseFuel)
@@ -195,32 +216,18 @@ async function remove(log) {
                 </div>
               </CCol>
             </CRow>
-            <CTable responsive small hover align="middle" class="mb-0">
-              <CTableHead class="table-light">
-                <CTableRow>
-                  <CTableHeaderCell>{{ t('transport.fuel.fromExpenses.date') }}</CTableHeaderCell>
-                  <CTableHeaderCell class="text-end">{{ t('transport.fuel.fromExpenses.amount') }}</CTableHeaderCell>
-                  <CTableHeaderCell class="text-end">{{ t('transport.fuel.fromExpenses.gap') }}</CTableHeaderCell>
-                  <CTableHeaderCell class="d-none d-md-table-cell">{{ t('transport.fuel.fromExpenses.recordedBy') }}</CTableHeaderCell>
-                  <CTableHeaderCell></CTableHeaderCell>
-                </CTableRow>
-              </CTableHead>
-              <CTableBody>
-                <CTableRow v-for="r in v.rows" :key="r.expense_id">
-                  <CTableDataCell>{{ r.date }}</CTableDataCell>
-                  <CTableDataCell class="text-end fw-semibold">{{ money(r.amount_cents) }}</CTableDataCell>
-                  <CTableDataCell class="text-end">{{ daysText(r.days_since_previous) }}</CTableDataCell>
-                  <CTableDataCell class="d-none d-md-table-cell">{{ r.recorded_by || '—' }}</CTableDataCell>
-                  <CTableDataCell class="text-end"><CBadge color="info" shape="rounded-pill">{{ t('transport.fuel.fromExpenses.source') }}</CBadge></CTableDataCell>
-                </CTableRow>
-              </CTableBody>
-            </CTable>
+            <XGrid :columns="expenseColumns" :rows="v.rows" row-key="expense_id" :empty="t('transport.fuel.fromExpenses.none')" :min-width="640">
+              <template #cell-date="{ row }"><span class="xg-name">{{ row.date }}</span></template>
+              <template #cell-amount_cents="{ row }">{{ money(row.amount_cents) }}</template>
+              <template #cell-days_since_previous="{ row }">{{ daysText(row.days_since_previous) }}</template>
+              <template #cell-source="{ }"><span class="xg-pill xg-pill--blue">{{ t('transport.fuel.fromExpenses.source') }}</span></template>
+            </XGrid>
           </CCardBody>
         </CCard>
       </template>
     </section>
 
-    <div v-if="!vehicleId" class="text-center text-body-secondary py-4">{{ t('transport.docs.pickVehicle') }}</div>
+    <div v-if="!vehicleId" class="text-center text-body-secondary py-4">{{ t('transport.fuel.pickVehicle') }}</div>
     <div v-else-if="loading" class="text-center py-4"><CSpinner /></div>
 
     <template v-else>
@@ -241,36 +248,16 @@ async function remove(log) {
 
       <div v-if="!logs.length" class="text-center text-body-secondary py-4">{{ t('transport.fuel.none', { plate: selected?.plate_number }) }}</div>
 
-      <CTable v-else responsive hover align="middle">
-        <CTableHead class="table-light">
-          <CTableRow>
-            <CTableHeaderCell>{{ t('transport.fuel.date') }}</CTableHeaderCell>
-            <CTableHeaderCell class="text-end">{{ t('transport.fuel.litres') }}</CTableHeaderCell>
-            <CTableHeaderCell class="text-end d-none d-sm-table-cell">{{ t('transport.fuel.cost') }}</CTableHeaderCell>
-            <CTableHeaderCell class="text-end d-none d-md-table-cell">{{ t('transport.fuel.odometer') }}</CTableHeaderCell>
-            <CTableHeaderCell class="text-end">{{ t('transport.fuel.kmPerL') }}</CTableHeaderCell>
-            <CTableHeaderCell class="d-none d-lg-table-cell">{{ t('transport.fuel.station') }}</CTableHeaderCell>
-            <CTableHeaderCell></CTableHeaderCell>
-          </CTableRow>
-        </CTableHead>
-        <CTableBody>
-          <CTableRow v-for="l in logs" :key="l.id">
-            <CTableDataCell>
-              {{ l.fuelled_on }}
-              <CBadge v-if="!l.full_tank" color="secondary" class="ms-1">{{ t('transport.fuel.partial') }}</CBadge>
-            </CTableDataCell>
-            <CTableDataCell class="text-end">{{ num(l.litres) }}</CTableDataCell>
-            <CTableDataCell class="text-end d-none d-sm-table-cell">{{ money(l.cost_cents) }}</CTableDataCell>
-            <CTableDataCell class="text-end d-none d-md-table-cell">{{ num(l.odometer_km, 0) }}</CTableDataCell>
-            <CTableDataCell class="text-end fw-semibold">{{ num(l.km_per_litre) }}</CTableDataCell>
-            <CTableDataCell class="d-none d-lg-table-cell">{{ l.station || '—' }}</CTableDataCell>
-            <CTableDataCell class="text-end text-nowrap">
-              <CButton size="sm" color="secondary" variant="ghost" @click="openForm(l)">✏️</CButton>
-              <CButton size="sm" color="danger" variant="ghost" @click="remove(l)">🗑️</CButton>
-            </CTableDataCell>
-          </CTableRow>
-        </CTableBody>
-      </CTable>
+      <XGrid v-else :columns="logColumns" :rows="logs" :menu="logMenu" :min-width="760" @open="openForm">
+        <template #cell-fuelled_on="{ row }">
+          <span class="xg-name">{{ row.fuelled_on }}</span>
+          <span v-if="!row.full_tank" class="xg-pill xg-pill--gray ms-1">{{ t('transport.fuel.partial') }}</span>
+        </template>
+        <template #cell-litres="{ row }">{{ num(row.litres) }}</template>
+        <template #cell-cost_cents="{ row }">{{ money(row.cost_cents) }}</template>
+        <template #cell-odometer_km="{ row }">{{ num(row.odometer_km, 0) }}</template>
+        <template #cell-km_per_litre="{ row }"><strong>{{ num(row.km_per_litre) }}</strong></template>
+      </XGrid>
     </template>
 
     <CModal :visible="formOpen" alignment="center" backdrop="static" @close="formOpen = false">

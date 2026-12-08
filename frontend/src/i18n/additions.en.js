@@ -363,7 +363,9 @@ export default {
       }
     },
     fuel: {
+      pickVehicle: 'Pick a vehicle to see its own fuel logs (litres, odometer) and add new ones.',
       fromExpenses: {
+        sourceCol: 'Source',
         title: 'Fuel bought (from Expenses)',
         source: 'From Expenses',
         sourceHint: 'Read from fuel expenses recorded on the Expenses page. Only approved expenses count.',

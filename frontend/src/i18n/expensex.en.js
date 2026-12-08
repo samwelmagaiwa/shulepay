@@ -18,7 +18,7 @@ export default {
   search: 'Search description, vendor, receipt…',
   allModes: 'Paid and credit',
   mode: { paid: 'Paid', credit: 'On credit' },
-  col: { receipt: 'Receipt', mode: 'Payment', recordedBy: 'Recorded by' },
+  col: { vehicle: 'Vehicle', receipt: 'Receipt', mode: 'Payment', recordedBy: 'Recorded by' },
   hint: 'Click a row to select · double-click to open · right-click for actions',
   reject: 'Reject',
   rejectTitle: 'Reject this expense',
