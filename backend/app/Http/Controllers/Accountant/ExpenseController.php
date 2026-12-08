@@ -85,7 +85,15 @@ class ExpenseController extends Controller
         ], ['expense_date.before_or_equal' => __('messages.expense_date_future')]);
 
         $data['recorded_by'] = Tenant::actorId();
-        $data['status'] = 'pending';
+        // The owner is the one who approves, so what the owner records needs no second signature;
+        // an accountant's (or any other user's) expense waits for the owner.
+        if (auth()->user()?->hasAnyRole(['owner', 'superadmin'])) {
+            $data['status'] = 'approved';
+            $data['approved_by'] = Tenant::actorId();
+            $data['approved_at'] = now();
+        } else {
+            $data['status'] = 'pending';
+        }
         if ($link = SupplierSetup::linkFrom($request)) {
             $data['supplier_id'] = $link['id'];
             $data['vendor'] = $link['name'];

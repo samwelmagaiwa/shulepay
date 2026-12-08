@@ -112,4 +112,16 @@ class ExpenseChangeRequestTest extends TestCase
     {
         $this->as($this->owner)->getJson("/api/expense-change-requests?status=pending'%20OR%201=1--")->assertOk();
     }
+
+    public function test_owner_expense_is_approved_at_once_but_accountant_expense_waits(): void
+    {
+        $payload = ['category_id' => $this->expense->category_id, 'amount_cents' => 500, 'description' => 'Mafuta', 'expense_date' => now()->toDateString()];
+
+        $this->as($this->owner)->postJson('/api/expenses', $payload)->assertCreated()->assertJsonPath('status', 'approved');
+        $this->as($this->accountant)->postJson('/api/expenses', $payload)->assertCreated()->assertJsonPath('status', 'pending');
+
+        $own = Expense::where('recorded_by', $this->owner->id)->first();
+        $this->assertSame($this->owner->id, $own->approved_by);
+        $this->assertNotNull($own->approved_at);
+    }
 }
