@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Transport\FuelLogRequest;
 use App\Models\FuelLog;
 use App\Models\Vehicle;
+use App\Services\Transport\FuelExpenseService;
 use App\Services\Transport\FuelLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ use Illuminate\Http\Request;
  */
 class FuelLogController extends Controller
 {
-    public function __construct(private readonly FuelLogService $fuel) {}
+    public function __construct(private readonly FuelLogService $fuel, private readonly FuelExpenseService $expenses) {}
 
     public function index(Request $request, string $vehicle): JsonResponse
     {
@@ -45,6 +46,21 @@ class FuelLogController extends Controller
         ]);
 
         return response()->json(['data' => $this->fuel->fleet($range['from'] ?? null, $range['to'] ?? null)]);
+    }
+
+    /**
+     * Fuel bought, read from the Expenses page (fuel categories), per vehicle: when it was refuelled, what it
+     * cost and how many days a fill lasted.
+     */
+    public function fromExpenses(Request $request): JsonResponse
+    {
+        $q = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'vehicle_id' => ['nullable', 'integer'],
+        ]);
+
+        return response()->json(['data' => $this->expenses->report($q['from'] ?? null, $q['to'] ?? null, isset($q['vehicle_id']) ? (int) $q['vehicle_id'] : null)]);
     }
 
     public function store(FuelLogRequest $request, string $vehicle): JsonResponse

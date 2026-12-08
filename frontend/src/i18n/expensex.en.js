@@ -48,6 +48,13 @@ export default {
     formNote: 'This expense is already approved. Your change is sent to the owner and applies only when approved.',
     reasonShort: 'Say why it must change (at least 5 characters).',
   },
+  vehicle: {
+    label: 'Vehicle (plate number)',
+    select: 'Select vehicle',
+    required: 'Select the vehicle that took this fuel.',
+    none: 'No vehicle is registered yet.',
+    register: 'Register vehicles under Transport',
+  },
   guide: {
     pendingTitle: '{count} expense(s) are waiting for approval',
     pendingBody: 'Spending counts only after the owner approves it.',

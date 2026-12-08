@@ -1,6 +1,6 @@
 <script setup>
 /** Fuel logs of one vehicle, with the consumption worked out from full-tank fills. */
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '@/services/api'
 import { useNotify } from '@/composables/useNotify'
@@ -49,6 +49,28 @@ async function load() {
     loading.value = false
   }
 }
+
+// Fuel bought, read from the Expenses page: per vehicle, when it was refuelled, what it cost and how long a fill lasted.
+const expenseFuel = ref(null)
+const expenseLoading = ref(false)
+async function loadExpenseFuel() {
+  expenseLoading.value = true
+  try {
+    const params = {}
+    if (vehicleId.value) params.vehicle_id = vehicleId.value
+    if (range.value.from) params.from = range.value.from
+    if (range.value.to) params.to = range.value.to
+    expenseFuel.value = (await api.get('/transport/fuel/from-expenses', { params })).data.data
+  } catch (e) {
+    await notify.fromError(e)
+  } finally {
+    expenseLoading.value = false
+  }
+}
+const avgDays = (v) => (v.avg_days_between === null ? '—' : t('transport.fuel.fromExpenses.days', { n: num(v.avg_days_between, 1) }))
+const daysText = (n) => (n === null || n === undefined ? '—' : t('transport.fuel.fromExpenses.days', { n }))
+onMounted(loadExpenseFuel)
+watch([vehicleId, () => range.value.from, () => range.value.to], loadExpenseFuel)
 
 // Watched, not read in @change: CFormSelect emits `change` before it updates the v-model.
 watch(vehicleId, load)
@@ -126,16 +148,72 @@ async function remove(log) {
       </CCol>
       <CCol sm="6" md="2">
         <label class="form-label fw-semibold">{{ t('transport.fuel.from') }}</label>
-        <CFormInput v-model="range.from" type="date" :disabled="!vehicleId" />
+        <CFormInput v-model="range.from" type="date" />
       </CCol>
       <CCol sm="6" md="2">
         <label class="form-label fw-semibold">{{ t('transport.fuel.to') }}</label>
-        <CFormInput v-model="range.to" type="date" :disabled="!vehicleId" />
+        <CFormInput v-model="range.to" type="date" />
       </CCol>
       <CCol md="3" class="text-md-end">
         <CButton color="success" :disabled="!vehicleId" @click="openForm()">＋ {{ t('transport.fuel.add') }}</CButton>
       </CCol>
     </CRow>
+
+    <!-- Fuel bought, from the Expenses page -->
+    <section class="mb-4">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h6 class="fw-bold mb-0">{{ t('transport.fuel.fromExpenses.title') }}</h6>
+        <CBadge color="info" :title="t('transport.fuel.fromExpenses.sourceHint')">{{ t('transport.fuel.fromExpenses.source') }}</CBadge>
+      </div>
+      <div v-if="expenseLoading && !expenseFuel" class="text-center py-3"><CSpinner size="sm" /></div>
+      <template v-else-if="expenseFuel">
+        <CAlert v-if="expenseFuel.pending_count" color="warning" class="py-2 small">{{ t('transport.fuel.fromExpenses.pending', { count: expenseFuel.pending_count }) }}</CAlert>
+        <CAlert v-if="expenseFuel.unassigned.count" color="warning" class="py-2 small">
+          {{ t('transport.fuel.fromExpenses.unassigned', { count: expenseFuel.unassigned.count, amount: money(expenseFuel.unassigned.cost_cents) }) }}
+        </CAlert>
+        <div v-if="!expenseFuel.vehicles.length" class="text-center text-body-secondary py-3">{{ t('transport.fuel.fromExpenses.none') }}</div>
+
+        <CCard v-for="v in expenseFuel.vehicles" :key="v.vehicle_id" class="mb-3">
+          <CCardBody class="p-2 p-md-3">
+            <div class="fw-bold mb-2">🚌 {{ v.plate_number }} <span class="text-body-secondary fw-normal small">{{ v.vehicle_name }}</span></div>
+            <CRow class="g-2 mb-2">
+              <CCol v-for="tile in [
+                { k: 'fills', v: v.fills },
+                { k: 'spent', v: money(v.total_cents) },
+                { k: 'avgDays', v: avgDays(v) },
+                { k: 'perDay', v: v.cost_per_day_cents === null ? '—' : money(v.cost_per_day_cents) },
+                { k: 'sinceLast', v: daysText(v.days_since_last) },
+              ]" :key="tile.k" xs="6" md="4" xl>
+                <div class="border rounded p-2 text-center h-100">
+                  <div class="fw-bold">{{ tile.v }}</div>
+                  <div class="small text-body-secondary">{{ t(`transport.fuel.fromExpenses.${tile.k}`) }}</div>
+                </div>
+              </CCol>
+            </CRow>
+            <CTable responsive small hover align="middle" class="mb-0">
+              <CTableHead class="table-light">
+                <CTableRow>
+                  <CTableHeaderCell>{{ t('transport.fuel.fromExpenses.date') }}</CTableHeaderCell>
+                  <CTableHeaderCell class="text-end">{{ t('transport.fuel.fromExpenses.amount') }}</CTableHeaderCell>
+                  <CTableHeaderCell class="text-end">{{ t('transport.fuel.fromExpenses.gap') }}</CTableHeaderCell>
+                  <CTableHeaderCell class="d-none d-md-table-cell">{{ t('transport.fuel.fromExpenses.recordedBy') }}</CTableHeaderCell>
+                  <CTableHeaderCell></CTableHeaderCell>
+                </CTableRow>
+              </CTableHead>
+              <CTableBody>
+                <CTableRow v-for="r in v.rows" :key="r.expense_id">
+                  <CTableDataCell>{{ r.date }}</CTableDataCell>
+                  <CTableDataCell class="text-end fw-semibold">{{ money(r.amount_cents) }}</CTableDataCell>
+                  <CTableDataCell class="text-end">{{ daysText(r.days_since_previous) }}</CTableDataCell>
+                  <CTableDataCell class="d-none d-md-table-cell">{{ r.recorded_by || '—' }}</CTableDataCell>
+                  <CTableDataCell class="text-end"><CBadge color="info" shape="rounded-pill">{{ t('transport.fuel.fromExpenses.source') }}</CBadge></CTableDataCell>
+                </CTableRow>
+              </CTableBody>
+            </CTable>
+          </CCardBody>
+        </CCard>
+      </template>
+    </section>
 
     <div v-if="!vehicleId" class="text-center text-body-secondary py-4">{{ t('transport.docs.pickVehicle') }}</div>
     <div v-else-if="loading" class="text-center py-4"><CSpinner /></div>

@@ -511,6 +511,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
             // Fuel logs.
             Route::get('fuel/summary', [FuelLogController::class, 'fleet']);
+            Route::get('fuel/from-expenses', [FuelLogController::class, 'fromExpenses']);
             Route::get('vehicles/{vehicle}/fuel', [FuelLogController::class, 'index']);
             Route::post('vehicles/{vehicle}/fuel', [FuelLogController::class, 'store']);
             Route::put('fuel/{log}', [FuelLogController::class, 'update']);

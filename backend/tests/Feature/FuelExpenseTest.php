@@ -1,0 +1,205 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Expense;
+use App\Models\ExpenseCategory;
+use App\Models\ExpenseChangeRequest;
+use App\Models\School;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Services\Transport\FuelExpenseService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+/** A fuel expense names its vehicle, and the Fuel tab reads those expenses back per plate number. */
+class FuelExpenseTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private School $school;
+
+    private User $accountant;
+
+    private User $owner;
+
+    private ExpenseCategory $fuel;
+
+    private ExpenseCategory $other;
+
+    private Vehicle $bus;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        foreach (['accountant', 'owner', 'parent', 'superadmin'] as $r) {
+            Role::firstOrCreate(['name' => $r, 'guard_name' => 'web']);
+        }
+        $this->school = School::create(['name' => 'Msingi', 'code' => 'MSG', 'slug' => 'msingi', 'level' => 'primary']);
+        $this->accountant = User::factory()->create(['school_id' => $this->school->id]);
+        $this->accountant->assignRole('accountant');
+        $this->owner = User::factory()->create(['school_id' => $this->school->id]);
+        $this->owner->assignRole('owner');
+        $this->fuel = ExpenseCategory::create(['school_id' => $this->school->id, 'name' => 'Fuels', 'type' => 'operational']);
+        $this->other = ExpenseCategory::create(['school_id' => $this->school->id, 'name' => 'Stationery', 'type' => 'operational']);
+        $this->bus = $this->makeVehicle($this->school, 'T 1999 CRW');
+    }
+
+    private function makeVehicle(School $school, string $plate): Vehicle
+    {
+        return Vehicle::create(['school_id' => $school->id, 'plate_number' => $plate, 'make' => 'Isuzu', 'model' => 'NQR', 'year' => 2020, 'capacity' => 30, 'type' => 'bus']);
+    }
+
+    private function as(User $u)
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->withToken($u->createToken('t')->plainTextToken);
+    }
+
+    private function body(array $over = []): array
+    {
+        return $over + ['category_id' => $this->fuel->id, 'amount_cents' => 14_704_800, 'description' => 'Diesel', 'expense_date' => now()->toDateString(), 'vehicle_id' => $this->bus->id];
+    }
+
+    private function fill(string $date, int $cents, ?Vehicle $v = null, string $status = 'approved'): Expense
+    {
+        return Expense::create([
+            'school_id' => $this->school->id, 'category_id' => $this->fuel->id, 'amount_cents' => $cents, 'description' => 'Diesel',
+            'expense_date' => $date, 'status' => $status, 'vehicle_id' => ($v ?? $this->bus)->id, 'recorded_by' => $this->owner->id,
+        ]);
+    }
+
+    public function test_category_names_that_count_as_fuel(): void
+    {
+        foreach (['Fuel', 'FUELS', 'fuels', 'Mafuta', 'Fuel & oil'] as $name) {
+            $this->assertTrue(FuelExpenseService::isFuelName($name), $name);
+        }
+        foreach (['Stationery', 'Refuelling hall', 'Umeme', '', null] as $name) {
+            $this->assertFalse(FuelExpenseService::isFuelName($name), (string) $name);
+        }
+    }
+
+    public function test_a_fuel_expense_without_a_vehicle_is_refused(): void
+    {
+        $this->as($this->accountant)->postJson('/api/expenses', $this->body(['vehicle_id' => null]))
+            ->assertStatus(422)->assertJsonValidationErrors('vehicle_id');
+        $this->assertSame(0, Expense::count());
+    }
+
+    public function test_a_fuel_expense_with_a_vehicle_is_saved_with_its_plate(): void
+    {
+        $this->as($this->accountant)->postJson('/api/expenses', $this->body())
+            ->assertCreated()->assertJsonPath('vehicle_id', $this->bus->id)->assertJsonPath('vehicle_plate', 'T 1999 CRW');
+    }
+
+    public function test_a_vehicle_of_another_school_is_refused(): void
+    {
+        $other = School::create(['name' => 'Nyingine', 'code' => 'OTH', 'slug' => 'nyingine', 'level' => 'primary']);
+        $foreign = $this->makeVehicle($other, 'T 111 AAA');
+
+        $this->as($this->accountant)->postJson('/api/expenses', $this->body(['vehicle_id' => $foreign->id]))
+            ->assertStatus(422)->assertJsonValidationErrors('vehicle_id');
+        $this->as($this->accountant)->postJson('/api/expenses', $this->body(['vehicle_id' => 999999]))
+            ->assertStatus(422)->assertJsonValidationErrors('vehicle_id');
+    }
+
+    public function test_other_categories_need_and_keep_no_vehicle(): void
+    {
+        $r = $this->as($this->accountant)->postJson('/api/expenses', $this->body(['category_id' => $this->other->id]))->assertCreated();
+        $this->assertNull($r->json('vehicle_id'));
+    }
+
+    public function test_an_old_fuel_expense_without_a_vehicle_must_get_one_when_edited(): void
+    {
+        $e = Expense::create(['school_id' => $this->school->id, 'category_id' => $this->fuel->id, 'amount_cents' => 100, 'description' => 'Old', 'expense_date' => '2026-01-09', 'status' => 'pending', 'recorded_by' => $this->owner->id]);
+
+        $this->as($this->accountant)->putJson("/api/expenses/{$e->id}", ['description' => 'Old fuel'])->assertStatus(422)->assertJsonValidationErrors('vehicle_id');
+        $this->as($this->accountant)->putJson("/api/expenses/{$e->id}", ['vehicle_id' => $this->bus->id])->assertOk()->assertJsonPath('vehicle_plate', 'T 1999 CRW');
+    }
+
+    public function test_moving_an_expense_out_of_fuel_clears_the_vehicle(): void
+    {
+        $e = $this->fill('2026-01-09', 100, null, 'pending');
+
+        $this->as($this->accountant)->putJson("/api/expenses/{$e->id}", ['category_id' => $this->other->id])->assertOk()->assertJsonPath('vehicle_id', null);
+    }
+
+    public function test_the_accountant_changes_the_vehicle_of_an_approved_expense_by_request(): void
+    {
+        $van = $this->makeVehicle($this->school, 'T 222 BBB');
+        $e = $this->fill('2026-01-09', 100);
+
+        $this->as($this->accountant)->putJson("/api/expenses/{$e->id}", ['vehicle_id' => $van->id, 'reason' => 'Wrong bus picked'])->assertStatus(202);
+        $this->assertSame($this->bus->id, $e->fresh()->vehicle_id);
+
+        $id = ExpenseChangeRequest::first()->id;
+        $this->as($this->owner)->postJson("/api/expense-change-requests/{$id}/approve")->assertOk();
+        $this->assertSame($van->id, $e->fresh()->vehicle_id);
+    }
+
+    public function test_the_report_gives_dates_costs_and_days_between_fills(): void
+    {
+        $this->fill('2026-01-09', 14_941_000);
+        $this->fill('2026-01-15', 14_902_100);
+        $this->fill('2026-01-19', 14_686_200);
+        $this->fill('2026-01-21', 14_704_800);
+        $this->fill('2026-01-23', 99_999_900, null, 'pending');   // not spending yet
+        $this->fill('2026-01-25', 50_000_000, null, 'rejected');
+
+        $data = $this->as($this->owner)->getJson('/api/transport/fuel/from-expenses')->assertOk()->json('data');
+
+        $this->assertCount(1, $data['vehicles']);
+        $v = $data['vehicles'][0];
+        $this->assertSame('T 1999 CRW', $v['plate_number']);
+        $this->assertSame(4, $v['fills']);
+        $this->assertSame(14_941_000 + 14_902_100 + 14_686_200 + 14_704_800, $v['total_cents']);
+        $this->assertSame(['2026-01-21', '2026-01-19', '2026-01-15', '2026-01-09'], array_column($v['rows'], 'date'));
+        $this->assertSame([2, 4, 6, null], array_column($v['rows'], 'days_since_previous'));
+        $this->assertEquals(4.0, $v['avg_days_between']);
+        // 12 days between the first and the last fill; everything but the last fill was used up in them.
+        $this->assertSame((int) round((14_941_000 + 14_902_100 + 14_686_200) / 12), $v['cost_per_day_cents']);
+        $this->assertSame('expenses', $v['rows'][0]['source']);
+        $this->assertSame(1, $data['pending_count']);
+        $this->assertSame(4, $data['total']['fills']);
+    }
+
+    public function test_a_period_cuts_the_rows_but_the_first_row_keeps_its_gap(): void
+    {
+        $this->fill('2026-01-09', 100);
+        $this->fill('2026-01-15', 200);
+        $this->fill('2026-01-19', 300);
+
+        $v = $this->as($this->owner)->getJson('/api/transport/fuel/from-expenses?from=2026-01-15&to=2026-01-31')->json('data.vehicles.0');
+
+        $this->assertSame(2, $v['fills']);
+        $this->assertSame(500, $v['total_cents']);
+        $this->assertSame([4, 6], array_column($v['rows'], 'days_since_previous'));
+    }
+
+    public function test_vehicles_are_separate_and_unassigned_old_expenses_are_counted(): void
+    {
+        $van = $this->makeVehicle($this->school, 'T 222 BBB');
+        $this->fill('2026-01-09', 100);
+        $this->fill('2026-01-10', 700, $van);
+        Expense::create(['school_id' => $this->school->id, 'category_id' => $this->fuel->id, 'amount_cents' => 900, 'description' => 'Old', 'expense_date' => '2026-01-05', 'status' => 'approved', 'recorded_by' => $this->owner->id]);
+        Expense::create(['school_id' => $this->school->id, 'category_id' => $this->other->id, 'amount_cents' => 5000, 'description' => 'Pens', 'expense_date' => '2026-01-05', 'status' => 'approved', 'recorded_by' => $this->owner->id]);
+
+        $data = $this->as($this->owner)->getJson('/api/transport/fuel/from-expenses')->json('data');
+
+        $this->assertSame(['T 1999 CRW', 'T 222 BBB'], array_column($data['vehicles'], 'plate_number'));
+        $this->assertSame(['count' => 1, 'cost_cents' => 900], $data['unassigned']);
+
+        $one = $this->as($this->owner)->getJson('/api/transport/fuel/from-expenses?vehicle_id='.$van->id)->json('data');
+        $this->assertCount(1, $one['vehicles']);
+        $this->assertSame(700, $one['vehicles'][0]['total_cents']);
+    }
+
+    public function test_no_fuel_category_gives_an_empty_report(): void
+    {
+        $this->fuel->delete();
+
+        $this->as($this->owner)->getJson('/api/transport/fuel/from-expenses')->assertOk()->assertJsonPath('data.vehicles', []);
+    }
+}

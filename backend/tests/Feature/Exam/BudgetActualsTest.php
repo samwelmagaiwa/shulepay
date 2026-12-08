@@ -8,6 +8,7 @@ use App\Models\BudgetItem;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\User;
+use App\Models\Vehicle;
 
 /**
  * Budget vs actual: the actual of a line follows the approved expenses of its category inside the budget's year;
@@ -86,11 +87,13 @@ class BudgetActualsTest extends ExamTestCase
     {
         $this->expense($this->fuel, 95_000, 'approved');
         $this->actingAsRole('accountant');
+        // a fuel expense names the vehicle that took the fuel
+        $bus = Vehicle::create(['school_id' => $this->school->id, 'plate_number' => 'T 1 BUS', 'make' => 'Isuzu', 'model' => 'NQR', 'year' => 2020, 'capacity' => 30, 'type' => 'bus']);
 
-        $ok = $this->postJson('/api/expenses', ['category_id' => $this->fuel->id, 'amount_cents' => 4_000_00, 'description' => 'Small top-up', 'expense_date' => '2026-06-01'])->assertCreated();
+        $ok = $this->postJson('/api/expenses', ['vehicle_id' => $bus->id, 'category_id' => $this->fuel->id, 'amount_cents' => 4_000_00, 'description' => 'Small top-up', 'expense_date' => '2026-06-01'])->assertCreated();
         $this->assertNull($ok->json('budget_warning'));
 
-        $over = $this->postJson('/api/expenses', ['category_id' => $this->fuel->id, 'amount_cents' => 8_000_00, 'description' => 'Big top-up', 'expense_date' => '2026-06-02'])->assertCreated();
+        $over = $this->postJson('/api/expenses', ['vehicle_id' => $bus->id, 'category_id' => $this->fuel->id, 'amount_cents' => 8_000_00, 'description' => 'Big top-up', 'expense_date' => '2026-06-02'])->assertCreated();
         $this->assertSame(300_000, $over->json('budget_warning.over_cents'));
         $this->assertSame('Fuel', $over->json('budget_warning.category'));
     }

@@ -166,4 +166,6 @@ return [
     'expense_change_rejected' => 'Ombi la mabadiliko limekataliwa.',
     'expense_change_decision_title' => 'Ombi lako la kubadilisha matumizi limeamuliwa',
     'expense_change_decision_body' => 'Mabadiliko ya ":expense" yamekuwa :status.',
+    'expense_vehicle_required' => 'Chagua gari (namba ya usajili) lililowekewa mafuta haya.',
+    'expense_vehicle_invalid' => 'Gari hilo halijasajiliwa kwenye shule hii. Lisajili kwanza kwenye Usafiri.',
 ];

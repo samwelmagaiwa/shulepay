@@ -48,6 +48,13 @@ export default {
     formNote: 'Matumizi haya tayari yameidhinishwa. Mabadiliko yako yanatumwa kwa mmiliki na yanatumika tu akiidhinisha.',
     reasonShort: 'Eleza kwa nini yabadilishwe (angalau herufi 5).',
   },
+  vehicle: {
+    label: 'Gari (namba ya usajili)',
+    select: 'Chagua gari',
+    required: 'Chagua gari lililowekewa mafuta haya.',
+    none: 'Hakuna gari lililosajiliwa bado.',
+    register: 'Sajili magari kwenye Usafiri',
+  },
   guide: {
     pendingTitle: 'Matumizi {count} yanasubiri idhini',
     pendingBody: 'Matumizi huhesabiwa tu baada ya mmiliki kuidhinisha.',

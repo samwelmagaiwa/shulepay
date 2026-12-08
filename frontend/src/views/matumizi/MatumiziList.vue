@@ -162,6 +162,7 @@
             <div class="ex-cell ex-mono">{{ e.expense_date?.slice(0, 10) }}</div>
             <div class="ex-cell ex-desc">
               <span class="ex-name">{{ e.description }}</span>
+              <span v-if="e.vehicle_plate" class="ex-sub">🚌 {{ e.vehicle_plate }}</span>
               <span v-if="e.receipt_reference" class="ex-sub">#{{ e.receipt_reference }}</span>
             </div>
             <div class="ex-cell">{{ e.vendor || '—' }}</div>
@@ -232,6 +233,10 @@
             <div class="text-muted small fw-semibold mb-1">{{ t('expenses.vendorName') }}</div>
             <div>{{ viewTarget.vendor || '—' }}<span v-if="viewTarget.supplier_code" class="text-muted small"> ({{ viewTarget.supplier_code }})</span></div>
           </CCol>
+          <CCol v-if="viewTarget.vehicle_plate" xs="12" sm="6">
+            <div class="text-muted small fw-semibold mb-1">{{ t('expensex.vehicle.label') }}</div>
+            <div>🚌 {{ viewTarget.vehicle_plate }}</div>
+          </CCol>
           <CCol v-if="viewTarget.bill_number" xs="12" sm="6">
             <div class="text-muted small fw-semibold mb-1">{{ t('expensex.bill') }}</div>
             <div>{{ viewTarget.bill_number }} <span v-if="viewTarget.bill_status" class="text-muted small">· {{ viewTarget.bill_status }}</span></div>
@@ -276,6 +281,18 @@
               <option value="">— {{ t('common.select') }} —</option>
               <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
             </CFormSelect>
+          </CCol>
+          <!-- A fuel expense says which vehicle took the fuel: the Fuel tab of Transport reads it from here. -->
+          <CCol v-if="isFuelCategory" xs="12">
+            <label class="form-label fw-semibold">{{ t('expensex.vehicle.label') }} <span class="text-danger">*</span></label>
+            <CFormSelect v-model="addForm.vehicle_id" :invalid="vehicleMissing">
+              <option value="">— {{ t('expensex.vehicle.select') }} —</option>
+              <option v-for="v in vehicles" :key="v.id" :value="v.id">{{ v.plate_number }} — {{ v.make }} {{ v.model }}</option>
+            </CFormSelect>
+            <div v-if="vehicleMissing" class="invalid-feedback d-block">{{ t('expensex.vehicle.required') }}</div>
+            <div v-if="!vehicles.length" class="small text-warning mt-1">
+              {{ t('expensex.vehicle.none') }} <router-link to="/usafiri">{{ t('expensex.vehicle.register') }}</router-link>
+            </div>
           </CCol>
           <CCol xs="12" sm="6">
             <label class="form-label fw-semibold">{{ t('expenses.amount') }} <span class="text-danger">*</span></label>
@@ -359,7 +376,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useExpensesStore } from '@/stores/expenses'
 import { useAuthStore } from '@/stores/auth'
@@ -454,8 +471,19 @@ const saving = ref(false)
 const addError = ref('')
 const editingId = ref(null)
 const today = new Date().toISOString().slice(0, 10)
-const blankForm = () => ({ description: '', category_id: '', amount: '', vendor_name: '', supplier_id: '', expense_date: today, receipt_reference: '', notes: '', reason: '' })
+const blankForm = () => ({ description: '', category_id: '', amount: '', vendor_name: '', supplier_id: '', expense_date: today, receipt_reference: '', notes: '', reason: '', vehicle_id: '' })
 const addForm = ref(blankForm())
+
+// ── fuel expenses: the vehicle that took the fuel (same name rule as the server: Fuel, Fuels, Mafuta) ──
+const FUEL_NAME = /(fuel|fuels|mafuta)/i
+const vehicles = ref([])
+const vehicleMissing = ref(false)
+const isFuelCategory = computed(() => FUEL_NAME.test(categories.value.find(c => c.id === addForm.value.category_id)?.name || ''))
+async function loadVehicles() {
+  vehicleMissing.value = false
+  try { vehicles.value = (await api.get('/transport/vehicles')).data || [] } catch { vehicles.value = [] }
+}
+watch(() => addForm.value.vehicle_id, (v) => { if (v) vehicleMissing.value = false })
 
 // The field shows a grouped figure (500,000) while the form keeps a plain number; separators are stripped on the way in.
 const amountDisplay = computed({
@@ -473,6 +501,7 @@ function openAddModal() {
   editingId.value = null
   addForm.value = blankForm()
   addError.value = ''
+  loadVehicles()
   showAddModal.value = true
 }
 function openEditModal(e) {
@@ -486,8 +515,10 @@ function openEditModal(e) {
     expense_date: (e.expense_date || today).slice(0, 10),
     receipt_reference: e.receipt_reference || '',
     notes: e.notes || '',
+    vehicle_id: e.vehicle_id || '',
   }
   addError.value = ''
+  loadVehicles()
   showAddModal.value = true
 }
 async function submitExpense() {
@@ -495,6 +526,7 @@ async function submitExpense() {
   if (!addForm.value.description.trim()) { addError.value = t('expenses.errorDescription'); return }
   if (!addForm.value.amount || addForm.value.amount <= 0) { addError.value = t('expenses.errorAmount'); return }
   if (!addForm.value.category_id) { addError.value = t('expenses.errorCategory'); return }
+  if (isFuelCategory.value && !addForm.value.vehicle_id) { vehicleMissing.value = true; addError.value = t('expensex.vehicle.required'); return }
   saving.value = true
   if (needsRequest.value && (addForm.value.reason || '').trim().length < 5) { addError.value = t('expensex.cr.reasonShort'); saving.value = false; return }
   const payload = {
@@ -507,6 +539,7 @@ async function submitExpense() {
     expense_date: addForm.value.expense_date,
     receipt_reference: addForm.value.receipt_reference || null,
     notes: addForm.value.notes || null,
+    vehicle_id: isFuelCategory.value ? addForm.value.vehicle_id : null,
   }
   try {
     const saved = editingId.value ? await store.updateExpense(editingId.value, payload) : await store.createExpense(payload)

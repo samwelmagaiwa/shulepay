@@ -24,6 +24,8 @@ class ExpenseResource extends JsonResource
             'supplier_code' => $this->whenLoaded('supplier', fn () => $this->supplier?->code),
             'bill_number' => $this->whenLoaded('supplierBill', fn () => $this->supplierBill?->bill_number),
             'bill_status' => $this->whenLoaded('supplierBill', fn () => $this->supplierBill?->status),
+            'vehicle_id' => $this->vehicle_id,
+            'vehicle_plate' => $this->whenLoaded('vehicle', fn () => $this->vehicle?->plate_number),
             'payment_mode' => $this->payment_mode,
             'is_credit' => $this->payment_mode === 'credit',
             'receipt_reference' => $this->receipt_reference,
