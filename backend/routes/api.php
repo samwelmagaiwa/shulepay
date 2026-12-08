@@ -7,6 +7,7 @@ use App\Http\Controllers\Accountant\ClearanceController;
 use App\Http\Controllers\Accountant\DiscountController;
 use App\Http\Controllers\Accountant\EmployeeController;
 use App\Http\Controllers\Accountant\ExpenseCategoryController;
+use App\Http\Controllers\Accountant\ExpenseChangeRequestController;
 use App\Http\Controllers\Accountant\ExpenseController;
 use App\Http\Controllers\Accountant\FeeStructureController;
 use App\Http\Controllers\Accountant\GoodsReceiptController;
@@ -371,10 +372,10 @@ Route::middleware('auth:sanctum')->group(function () {
             ->middleware('role:'.UserRole::guard(UserRole::adminStaff()));
         Route::post('expenses/{expense}/reject', [ExpenseController::class, 'reject'])
             ->middleware('role:'.UserRole::guard(UserRole::adminStaff()));
-        Route::get('expense-change-requests', [\App\Http\Controllers\Accountant\ExpenseChangeRequestController::class, 'index']);
-        Route::post('expense-change-requests/{changeRequest}/approve', [\App\Http\Controllers\Accountant\ExpenseChangeRequestController::class, 'approve'])
+        Route::get('expense-change-requests', [ExpenseChangeRequestController::class, 'index']);
+        Route::post('expense-change-requests/{changeRequest}/approve', [ExpenseChangeRequestController::class, 'approve'])
             ->middleware('role:'.UserRole::guard(UserRole::adminStaff()));
-        Route::post('expense-change-requests/{changeRequest}/reject', [\App\Http\Controllers\Accountant\ExpenseChangeRequestController::class, 'reject'])
+        Route::post('expense-change-requests/{changeRequest}/reject', [ExpenseChangeRequestController::class, 'reject'])
             ->middleware('role:'.UserRole::guard(UserRole::adminStaff()));
 
         // Payment vouchers (supplier payment / expense / payroll) — a printable A4 page
