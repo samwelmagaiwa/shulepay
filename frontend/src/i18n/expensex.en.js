@@ -53,6 +53,7 @@ export default {
     select: 'Select vehicle',
     required: 'Select the vehicle that took this fuel.',
     none: 'No vehicle is registered yet.',
+    chooseSchool: 'Choose a school (top right) first, so only the vehicles of that school are listed.',
     register: 'Register vehicles under Transport',
   },
   guide: {

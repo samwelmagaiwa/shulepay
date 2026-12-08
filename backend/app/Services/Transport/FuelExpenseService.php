@@ -5,6 +5,7 @@ namespace App\Services\Transport;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Vehicle;
+use App\Support\Tenant;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -43,15 +44,16 @@ class FuelExpenseService
     /**
      * Settle the vehicle of an expense that is being written.
      *
-     * A fuel expense must carry one of this school's vehicles; any other expense carries none. `$data` holds what the
-     * request changes; the current category and vehicle fill in what it leaves out (an edit of the amount alone).
+     * A fuel expense must carry a vehicle of the SAME school as the expense; any other expense carries none. `$data`
+     * holds what the request changes; the current category and vehicle fill in what it leaves out (an edit of the
+     * amount alone). `$schoolId` is the school of an existing expense; a new one takes the active school.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed> `$data` with `vehicle_id` settled
      *
      * @throws ValidationException
      */
-    public function settle(array $data, ?int $currentCategoryId = null, ?int $currentVehicleId = null): array
+    public function settle(array $data, ?int $currentCategoryId = null, ?int $currentVehicleId = null, ?int $schoolId = null): array
     {
         $categoryId = isset($data['category_id']) ? (int) $data['category_id'] : $currentCategoryId;
 
@@ -61,13 +63,18 @@ class FuelExpenseService
             return $data;
         }
 
+        $schoolId ??= Tenant::school()?->id;
+        // "All schools" has no school for the expense to belong to, so no vehicle can be matched to it.
+        if ($schoolId === null) {
+            throw ValidationException::withMessages(['vehicle_id' => __('messages.expense_school_required')]);
+        }
+
         $vehicleId = array_key_exists('vehicle_id', $data) ? $data['vehicle_id'] : $currentVehicleId;
 
         if (empty($vehicleId)) {
             throw ValidationException::withMessages(['vehicle_id' => __('messages.expense_vehicle_required')]);
         }
-        // Vehicle is school-scoped: another school's vehicle simply is not found.
-        if (! Vehicle::whereKey($vehicleId)->exists()) {
+        if (! Vehicle::whereKey($vehicleId)->where('school_id', $schoolId)->exists()) {
             throw ValidationException::withMessages(['vehicle_id' => __('messages.expense_vehicle_invalid')]);
         }
         $data['vehicle_id'] = (int) $vehicleId;
@@ -103,7 +110,7 @@ class FuelExpenseService
             ->with('recorder:id,name')
             ->orderBy('expense_date')->orderBy('id')->get();
 
-        $vehicles = Vehicle::query()->whereIn('id', $approved->pluck('vehicle_id')->unique())->get()->keyBy('id');
+        $vehicles = Vehicle::query()->with('school:id,name')->whereIn('id', $approved->pluck('vehicle_id')->unique())->get()->keyBy('id');
 
         $perVehicle = $approved->groupBy('vehicle_id')->map(function (Collection $fills, $id) use ($vehicles, $from, $to, $today) {
             return $this->vehicleRow($vehicles->get($id), $fills, $from, $to, $today);
@@ -151,6 +158,8 @@ class FuelExpenseService
         return [
             'vehicle_id' => $vehicle?->id,
             'plate_number' => $vehicle?->plate_number ?? '—',
+            'school_id' => $vehicle?->school_id,
+            'school_name' => $vehicle?->school?->name,
             'vehicle_name' => trim(($vehicle?->make ?? '').' '.($vehicle?->model ?? '')),
             'fills' => $rows->count(),
             'total_cents' => $total,

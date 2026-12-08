@@ -46,7 +46,7 @@ class ExpenseChangeRequestController extends Controller
                 return false;
             }
             // ...and so may the vehicle.
-            if (isset($cr->changes['vehicle_id']) && ! Vehicle::whereKey($cr->changes['vehicle_id'])->exists()) {
+            if (isset($cr->changes['vehicle_id']) && ! Vehicle::whereKey($cr->changes['vehicle_id'])->where('school_id', $expense->school_id)->exists()) {
                 return false;
             }
             $before = $expense->toArray();

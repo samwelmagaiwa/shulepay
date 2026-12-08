@@ -139,7 +139,7 @@ class ExpenseController extends Controller
             'vehicle_id' => 'nullable|integer',
         ], ['expense_date.before_or_equal' => __('messages.expense_date_future')]);
 
-        $data = $this->fuel->settle($data, $expense->category_id, $expense->vehicle_id);
+        $data = $this->fuel->settle($data, $expense->category_id, $expense->vehicle_id, $expense->school_id);
 
         if ($link = SupplierSetup::linkFrom($request)) {
             $data['supplier_id'] = $link['id'];
@@ -180,7 +180,7 @@ class ExpenseController extends Controller
             'expense_date.before_or_equal' => __('messages.expense_date_future'),
         ]);
 
-        $data = $this->fuel->settle($data, $expense->category_id, $expense->vehicle_id);
+        $data = $this->fuel->settle($data, $expense->category_id, $expense->vehicle_id, $expense->school_id);
 
         if (ExpenseChangeRequest::where('expense_id', $expense->id)->where('status', 'pending')->exists()) {
             return response()->json(['message' => __('messages.expense_change_already_pending')], 422);

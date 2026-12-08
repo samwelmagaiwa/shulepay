@@ -168,4 +168,5 @@ return [
     'expense_change_decision_body' => 'Mabadiliko ya ":expense" yamekuwa :status.',
     'expense_vehicle_required' => 'Chagua gari (namba ya usajili) lililowekewa mafuta haya.',
     'expense_vehicle_invalid' => 'Gari hilo halijasajiliwa kwenye shule hii. Lisajili kwanza kwenye Usafiri.',
+    'expense_school_required' => 'Chagua shule (juu kulia) kabla ya kurekodi matumizi ya mafuta, ili gari lilinganishwe nayo.',
 ];

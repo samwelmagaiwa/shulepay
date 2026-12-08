@@ -67,6 +67,8 @@ async function loadExpenseFuel() {
     expenseLoading.value = false
   }
 }
+// shown only when the report spans more than one school ("all schools")
+const manySchools = computed(() => new Set((expenseFuel.value?.vehicles || []).map((v) => v.school_id)).size > 1)
 const avgDays = (v) => (v.avg_days_between === null ? '—' : t('transport.fuel.fromExpenses.days', { n: num(v.avg_days_between, 1) }))
 const daysText = (n) => (n === null || n === undefined ? '—' : t('transport.fuel.fromExpenses.days', { n }))
 onMounted(loadExpenseFuel)
@@ -175,7 +177,10 @@ async function remove(log) {
 
         <CCard v-for="v in expenseFuel.vehicles" :key="v.vehicle_id" class="mb-3">
           <CCardBody class="p-2 p-md-3">
-            <div class="fw-bold mb-2">🚌 {{ v.plate_number }} <span class="text-body-secondary fw-normal small">{{ v.vehicle_name }}</span></div>
+            <div class="fw-bold mb-2">
+              🚌 {{ v.plate_number }} <span class="text-body-secondary fw-normal small">{{ v.vehicle_name }}</span>
+              <CBadge v-if="manySchools && v.school_name" color="secondary" class="ms-1">{{ v.school_name }}</CBadge>
+            </div>
             <CRow class="g-2 mb-2">
               <CCol v-for="tile in [
                 { k: 'fills', v: v.fills },

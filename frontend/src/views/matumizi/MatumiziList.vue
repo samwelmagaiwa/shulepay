@@ -290,7 +290,8 @@
               <option v-for="v in vehicles" :key="v.id" :value="v.id">{{ v.plate_number }} — {{ v.make }} {{ v.model }}</option>
             </CFormSelect>
             <div v-if="vehicleMissing" class="invalid-feedback d-block">{{ t('expensex.vehicle.required') }}</div>
-            <div v-if="!vehicles.length" class="small text-warning mt-1">
+            <div v-if="!schoolStore.activeSchoolId" class="small text-warning mt-1">{{ t('expensex.vehicle.chooseSchool') }}</div>
+            <div v-else-if="!vehicles.length" class="small text-warning mt-1">
               {{ t('expensex.vehicle.none') }} <router-link to="/usafiri">{{ t('expensex.vehicle.register') }}</router-link>
             </div>
           </CCol>
@@ -380,6 +381,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useExpensesStore } from '@/stores/expenses'
 import { useAuthStore } from '@/stores/auth'
+import { useSchoolStore } from '@/stores/school'
 import api from '@/services/api'
 import ExpenseCategoriesModal from '@/components/ExpenseCategoriesModal.vue'
 import SupplierPicker from '@/components/SupplierPicker.vue'
@@ -476,12 +478,15 @@ const addForm = ref(blankForm())
 
 // ── fuel expenses: the vehicle that took the fuel (same name rule as the server: Fuel, Fuels, Mafuta) ──
 const FUEL_NAME = /\b(fuel|fuels|mafuta)\b/i
+const schoolStore = useSchoolStore()
 const vehicles = ref([])
 const vehicleMissing = ref(false)
 const isFuelCategory = computed(() => FUEL_NAME.test(categories.value.find(c => c.id === addForm.value.category_id)?.name || ''))
 async function loadVehicles() {
   vehicleMissing.value = false
-  try { vehicles.value = (await api.get('/transport/vehicles')).data || [] } catch { vehicles.value = [] }
+  // The expense belongs to the active school, so only that school's vehicles can take its fuel.
+  const params = schoolStore.activeSchoolId ? { school_id: schoolStore.activeSchoolId } : {}
+  try { vehicles.value = (await api.get('/transport/vehicles', { params })).data || [] } catch { vehicles.value = [] }
 }
 watch(() => addForm.value.vehicle_id, (v) => { if (v) vehicleMissing.value = false })
 

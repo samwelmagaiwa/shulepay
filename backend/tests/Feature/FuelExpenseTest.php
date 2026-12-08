@@ -54,6 +54,7 @@ class FuelExpenseTest extends TestCase
     private function as(User $u)
     {
         $this->app['auth']->forgetGuards();
+        $this->app->forgetInstance('active_school');   // one app serves every request of a test; each starts without a school
 
         return $this->withToken($u->createToken('t')->plainTextToken);
     }
@@ -201,5 +202,35 @@ class FuelExpenseTest extends TestCase
         $this->fuel->delete();
 
         $this->as($this->owner)->getJson('/api/transport/fuel/from-expenses')->assertOk()->assertJsonPath('data.vehicles', []);
+    }
+
+    public function test_an_expense_cannot_borrow_a_vehicle_of_another_school_even_for_a_superadmin(): void
+    {
+        $other = School::create(['name' => 'Nyingine', 'code' => 'OTH', 'slug' => 'nyingine', 'level' => 'primary']);
+        $foreign = $this->makeVehicle($other, 'T 333 CCC');
+        $super = User::factory()->create(['school_id' => null]);
+        $super->assignRole('superadmin');
+
+        // working inside this school: the other school's bus is refused
+        $this->as($super)->withHeader('X-School-Id', (string) $this->school->id)
+            ->postJson('/api/expenses', $this->body(['vehicle_id' => $foreign->id]))->assertStatus(422)->assertJsonValidationErrors('vehicle_id');
+        // its own school's bus is fine
+        $this->as($super)->withHeader('X-School-Id', (string) $this->school->id)
+            ->postJson('/api/expenses', $this->body())->assertCreated()->assertJsonPath('school_id', $this->school->id);
+        // "all schools" has no school to record the expense in: refused, never saved against a guessed school
+        $this->withoutHeader('X-School-Id');
+        $count = Expense::count();
+        $this->as($super)->postJson('/api/expenses', $this->body())->assertStatus(422);
+        $this->assertSame($count, Expense::count());
+    }
+
+    public function test_the_report_names_the_school_of_each_vehicle(): void
+    {
+        $this->fill('2026-01-09', 100);
+
+        $v = $this->as($this->owner)->getJson('/api/transport/fuel/from-expenses')->json('data.vehicles.0');
+
+        $this->assertSame($this->school->id, $v['school_id']);
+        $this->assertSame('Msingi', $v['school_name']);
     }
 }

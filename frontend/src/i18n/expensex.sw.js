@@ -53,6 +53,7 @@ export default {
     select: 'Chagua gari',
     required: 'Chagua gari lililowekewa mafuta haya.',
     none: 'Hakuna gari lililosajiliwa bado.',
+    chooseSchool: 'Chagua shule (juu kulia) kwanza, ili magari ya shule hiyo tu yaonekane.',
     register: 'Sajili magari kwenye Usafiri',
   },
   guide: {
