@@ -141,7 +141,9 @@ watch(() => props.visible, (open) => {
         {{ t('expenseCategories.none') }}
       </div>
 
-      <CTable v-else small hover responsive class="mb-0" style="font-size:.85rem;">
+      <!-- Only the list scrolls; the form above and the footer stay put. -->
+      <div v-else class="ec-scroll">
+      <CTable small hover class="mb-0" style="font-size:.85rem;">
         <CTableHead class="table-light">
           <CTableRow>
             <CTableHeaderCell>{{ t('expenseCategories.name') }}</CTableHeaderCell>
@@ -166,6 +168,7 @@ watch(() => props.visible, (open) => {
           </CTableRow>
         </CTableBody>
       </CTable>
+      </div>
     </CModalBody>
 
     <CModalFooter>
@@ -188,3 +191,8 @@ watch(() => props.visible, (open) => {
     </CModalFooter>
   </CModal>
 </template>
+
+<style scoped>
+.ec-scroll { max-height: min(50vh, 420px); overflow: auto; }
+.ec-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--cui-tertiary-bg, #f3f4f7); }
+</style>
