@@ -5,6 +5,7 @@ namespace App\Services\Students;
 use App\Models\AuditLog;
 use App\Models\Invoice;
 use App\Models\Student;
+use App\Support\PrivateFiles;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -31,7 +32,7 @@ class StudentUpdateService
             $before = $student->toArray();
 
             if ($photo) {
-                $data['photo'] = $photo->store('student-photos', 'public');
+                $data['photo'] = PrivateFiles::store($photo, 'student-photos');
             }
 
             $fields = [

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PrivateFiles;
 use App\Traits\BelongsToSchool;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -41,6 +42,14 @@ class SupplierBill extends Model
         'attachment_path', 'notes', 'recorded_by', 'approved_by', 'approved_at',
         'cancelled_by', 'cancelled_at', 'cancel_reason',
     ];
+
+    /** The attachment is private: the browser gets a short-lived signed link, never a public /storage path. */
+    protected $appends = ['attachment_url'];
+
+    public function getAttachmentUrlAttribute(): ?string
+    {
+        return PrivateFiles::url($this->attachment_path);
+    }
 
     protected $casts = [
         'bill_date' => 'date',

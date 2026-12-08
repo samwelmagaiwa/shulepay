@@ -2,9 +2,9 @@
 
 namespace App\Http\Resources;
 
+use App\Support\PrivateFiles;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
 
 class AssetResource extends JsonResource
 {
@@ -22,7 +22,7 @@ class AssetResource extends JsonResource
             'serial_no' => $this->serial_no,
             // Legacy field
             'serial_number' => $this->serial_number,
-            'photo_url' => $this->photo ? Storage::url($this->photo) : null,
+            'photo_url' => PrivateFiles::url($this->photo),
             // Money fields — return raw integer cents
             'purchase_cost_cents' => (int) $this->getRawOriginal('purchase_cost_cents'),
             // Legacy cost field

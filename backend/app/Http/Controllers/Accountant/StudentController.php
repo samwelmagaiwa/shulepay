@@ -16,6 +16,7 @@ use App\Models\Student;
 use App\Services\Students\StudentRegistrationService;
 use App\Services\Students\StudentUpdateService;
 use App\Support\NameSearch;
+use App\Support\PrivateFiles;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -188,7 +189,7 @@ class StudentController extends Controller
 
         // Handle photo update
         if ($request->hasFile('photo')) {
-            $validated['photo'] = $request->file('photo')->store('student-photos', 'public');
+            $validated['photo'] = PrivateFiles::store($request->file('photo'), 'student-photos');
         }
 
         $fields = [

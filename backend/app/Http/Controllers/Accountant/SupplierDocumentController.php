@@ -6,10 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Supplier;
 use App\Models\SupplierDocument;
 use App\Services\Suppliers\SupplierAccess;
+use App\Support\PrivateFiles;
 use App\Support\Tenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class SupplierDocumentController extends Controller
@@ -51,7 +51,7 @@ class SupplierDocumentController extends Controller
             'issue_date' => $data['issue_date'] ?? null,
             'expiry_date' => $data['expiry_date'] ?? null,
             'notes' => $data['notes'] ?? null,
-            'file_path' => $request->hasFile('file') ? $request->file('file')->store('supplier-documents', 'public') : null,
+            'file_path' => $request->hasFile('file') ? PrivateFiles::store($request->file('file'), 'supplier-documents') : null,
             'recorded_by' => Tenant::actorId(),
         ]));
 
@@ -61,9 +61,7 @@ class SupplierDocumentController extends Controller
     public function destroy(SupplierDocument $document): JsonResponse
     {
         SupplierAccess::authorize('document_delete');
-        if ($document->file_path) {
-            Storage::disk('public')->delete($document->file_path);
-        }
+        PrivateFiles::delete($document->file_path);
         $document->delete();
 
         return response()->json(['message' => __('suppliers.document_deleted')]);
@@ -75,7 +73,7 @@ class SupplierDocumentController extends Controller
             ...$d->toArray(),
             'status' => $d->status(),
             'days_left' => $d->daysLeft(),
-            'file_url' => $d->file_path ? Storage::disk('public')->url($d->file_path) : null,
+            'file_url' => PrivateFiles::url($d->file_path),
         ];
     }
 }

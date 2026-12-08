@@ -8,11 +8,11 @@ use App\Models\InventoryTransaction;
 use App\Services\AuditLogger;
 use App\Services\Inventory\LowStockAlertService;
 use App\Services\Suppliers\SupplierSetup;
+use App\Support\PrivateFiles;
 use App\Support\Tenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 class InventoryController extends Controller
 {
@@ -156,7 +156,7 @@ class InventoryController extends Controller
 
         $photoPath = null;
         if ($request->hasFile('photo')) {
-            $photoPath = $request->file('photo')->store('assets', 'public');
+            $photoPath = PrivateFiles::store($request->file('photo'), 'assets');
         }
 
         if (Tenant::active()) {
@@ -291,10 +291,8 @@ class InventoryController extends Controller
         }
 
         if ($request->hasFile('photo')) {
-            if ($item->photo) {
-                Storage::disk('public')->delete($item->photo);
-            }
-            $updateData['photo'] = $request->file('photo')->store('assets', 'public');
+            PrivateFiles::delete($item->photo);
+            $updateData['photo'] = PrivateFiles::store($request->file('photo'), 'assets');
         }
 
         $item->update($updateData);

@@ -61,6 +61,7 @@ use App\Http\Controllers\Owner\UserSchoolAccessController;
 use App\Http\Controllers\ParentPortal\ChildController;
 use App\Http\Controllers\ParentPortal\DashboardController as ParentDashboardController;
 use App\Http\Controllers\ParentPortal\StatementController;
+use App\Http\Controllers\PrivateFileController;
 use App\Http\Controllers\Reports\ReportController;
 use App\Http\Controllers\SessionSettingController;
 use App\Http\Controllers\Shared\AcademicYearController;
@@ -90,6 +91,13 @@ Route::get('/auth/me', [AuthController::class, 'me'])->middleware('auth:sanctum'
 Route::post('auth/activate/resend', [AccountActivationController::class, 'resend'])->middleware('throttle:activation-resend');
 Route::post('auth/activate/verify', [AccountActivationController::class, 'verify'])->middleware('throttle:activation-verify');
 Route::post('auth/activate/complete', [AccountActivationController::class, 'complete'])->middleware('throttle:20,1');
+// Private uploads (student photos, supplier bills/documents, asset photos). The short-lived signature that only
+// authenticated, school-scoped responses hand out is the authorization, so the links work in <img> and new tabs.
+Route::get('files/{path}', [PrivateFileController::class, 'show'])
+    ->where('path', '.*')
+    ->middleware(['signed:relative', 'throttle:300,1'])
+    ->name('private-files.show');
+
 // 2FA — public because user is not yet authenticated when calling these
 Route::post('2fa/request', [TwoFactorController::class, 'request'])->middleware('throttle:twofa');
 Route::post('2fa/verify', [TwoFactorController::class, 'verify'])->middleware('throttle:twofa');

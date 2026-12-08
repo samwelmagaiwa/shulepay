@@ -9,11 +9,11 @@ use App\Http\Resources\AssetResource;
 use App\Models\Asset;
 use App\Services\AuditLogger;
 use App\Services\Suppliers\SupplierSetup;
+use App\Support\PrivateFiles;
 use App\Support\Tenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\Storage;
 
 class AssetController extends Controller
 {
@@ -72,7 +72,7 @@ class AssetController extends Controller
         // Handle photo upload
         $photoPath = null;
         if ($request->hasFile('photo')) {
-            $photoPath = $request->file('photo')->store('assets', 'public');
+            $photoPath = PrivateFiles::store($request->file('photo'), 'assets');
         }
 
         $schoolId = Tenant::active() ? Tenant::school()?->id : (auth()->user()->school_id ?? $data['school_id']);
@@ -160,10 +160,8 @@ class AssetController extends Controller
 
         // Handle photo upload
         if ($request->hasFile('photo')) {
-            if ($asset->photo) {
-                Storage::disk('public')->delete($asset->photo);
-            }
-            $updateData['photo'] = $request->file('photo')->store('assets', 'public');
+            PrivateFiles::delete($asset->photo);
+            $updateData['photo'] = PrivateFiles::store($request->file('photo'), 'assets');
         }
 
         $asset->update($updateData);

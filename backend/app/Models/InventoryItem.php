@@ -3,13 +3,13 @@
 namespace App\Models;
 
 use App\Casts\MoneyCast;
+use App\Support\PrivateFiles;
 use App\Traits\BelongsToSchool;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Storage;
 
 class InventoryItem extends Model
 {
@@ -108,7 +108,7 @@ class InventoryItem extends Model
 
     public function getPhotoUrlAttribute(): ?string
     {
-        return $this->photo ? Storage::url($this->photo) : null;
+        return PrivateFiles::url($this->photo);
     }
 
     /**

@@ -7,9 +7,9 @@ use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Services\Suppliers\SupplierAccess;
 use App\Services\Suppliers\SupplierLedger;
+use App\Support\PrivateFiles;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -97,12 +97,10 @@ class SupplierBillController extends Controller
     {
         $request->validate(['file' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120']);
 
-        if ($bill->attachment_path) {
-            Storage::disk('public')->delete($bill->attachment_path);
-        }
-        $bill->update(['attachment_path' => $request->file('file')->store('supplier-bills', 'public')]);
+        PrivateFiles::delete($bill->attachment_path);
+        $bill->update(['attachment_path' => PrivateFiles::store($request->file('file'), 'supplier-bills')]);
 
-        return response()->json(['attachment_path' => $bill->attachment_path, 'attachment_url' => Storage::disk('public')->url($bill->attachment_path)]);
+        return response()->json(['attachment_path' => $bill->attachment_path, 'attachment_url' => $bill->attachment_url]);
     }
 
     private function validated(Request $request, ?SupplierBill $bill = null): array

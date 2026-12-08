@@ -117,7 +117,7 @@
           <div v-if="viewing.notes">{{ viewing.notes }}</div>
           <div v-if="viewing.status === 'rejected' && viewing.cancel_reason" class="text-danger">{{ viewing.cancel_reason }}</div>
         </div>
-        <a v-if="viewing.attachment_path" class="d-inline-block mt-2" :href="'/storage/' + viewing.attachment_path" target="_blank" rel="noopener">{{ t('purchasing.bill.viewAttachment') }}</a>
+        <a v-if="viewing.attachment_url" class="d-inline-block mt-2" :href="viewing.attachment_url" target="_blank" rel="noopener">{{ t('purchasing.bill.viewAttachment') }}</a>
       </CModalBody>
       <CModalFooter><CButton color="secondary" @click="viewing = null">{{ t('purchasing.common.close') }}</CButton></CModalFooter>
     </CModal>
