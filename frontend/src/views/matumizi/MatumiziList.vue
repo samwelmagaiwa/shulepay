@@ -482,7 +482,8 @@ const FUEL_NAME = /\b(fuel|fuels|mafuta)\b/i
 const schoolStore = useSchoolStore()
 const vehicles = ref([])
 const vehicleMissing = ref(false)
-const isFuelCategory = computed(() => FUEL_NAME.test(categories.value.find(c => c.id === addForm.value.category_id)?.name || ''))
+// the select hands back its value as text ("5"), the category ids are numbers: compare them as text
+const isFuelCategory = computed(() => FUEL_NAME.test(categories.value.find(c => String(c.id) === String(addForm.value.category_id))?.name || ''))
 async function loadVehicles() {
   vehicleMissing.value = false
   // The expense belongs to the active school, so only that school's vehicles can take its fuel.
@@ -648,7 +649,7 @@ const printFooter = computed(() => {
 const printLines = computed(() => {
   const f = filters.value
   const out = []
-  if (f.category_id) out.push(`${t('expenses.category')}: ${categories.value.find(c => c.id === f.category_id)?.name || ''}`)
+  if (f.category_id) out.push(`${t('expenses.category')}: ${categories.value.find(c => String(c.id) === String(f.category_id))?.name || ''}`)
   if (f.status) out.push(`${t('common.status')}: ${statusLabel(f.status)}`)
   if (f.payment_mode) out.push(`${t('expensex.col.mode')}: ${t(`expensex.mode.${f.payment_mode}`)}`)
   if (f.date_from || f.date_to) out.push(`${f.date_from || '…'} → ${f.date_to || '…'}`)
