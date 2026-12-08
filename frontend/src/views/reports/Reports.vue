@@ -654,7 +654,7 @@
 
     </div>
 
-    <PrintSheet v-model="printing" :title="printData.title" :lines="printData.lines" :columns="printData.columns" :rows="printData.rows" :footer="printData.footer" :landscape="printData.landscape" />
+    <PrintSheet v-model="printing" :title="printData.title" :lines="printData.lines" :columns="printData.columns" :rows="printData.rows" :footer="printData.footer" :landscape="printData.landscape" :sections="printData.sections" />
   </CContainer>
 </template>
 
@@ -1051,7 +1051,7 @@ const statementColumns = () => [col(t('common.name'), (r) => r[0]), col(t('commo
 
 const printData = computed(() => {
   const title = tabs.value.find((x) => x.id === activeTab.value)?.label || t('reports.title')
-  const base = { title, lines: [], columns: [], rows: [], footer: [], landscape: false }
+  const base = { title, lines: [], columns: [], rows: [], footer: [], landscape: false, sections: [] }
   switch (activeTab.value) {
     case 'collections': {
       const st = colStats.value || {}
@@ -1065,7 +1065,19 @@ const printData = computed(() => {
           col(t('reports.debtorsCountColumn'), (r) => debtorCountFor(r), 'end'),
         ],
         rows: colRows.value,
-        footer: colRows.value.length ? [[t('common.total'), money(st.total_collected), money(st.total_outstanding), money(st.partial_paid_amount), st.total_payments || 0, '']] : [] }
+        footer: colRows.value.length ? [[t('common.total'), money(st.total_collected), money(st.total_outstanding), money(st.partial_paid_amount), st.total_payments || 0, '']] : [],
+        // the "Debtors (Terms Not Paid)" part of the report, as on screen
+        sections: debtorRows.value.length ? [{
+          title: t('reports.debtorsSectionTitle'),
+          columns: [
+            col(t('common.date'), (d) => d.date),
+            col(t('reports.studentNameColumn'), (d) => d.student_name),
+            col(t('reports.debtTermsColumn'), (d) => d.terms),
+            col(t('reports.amountOwed'), (d) => money(d.balance_cents), 'end'),
+          ],
+          rows: debtorRows.value,
+          footer: [[t('common.total'), '', '', money(debtorTotalOwed.value)]],
+        }] : [] }
     }
     case 'debtors':
       return { ...base, landscape: true,

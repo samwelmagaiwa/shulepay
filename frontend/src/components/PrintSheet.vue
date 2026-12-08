@@ -19,9 +19,9 @@
 
       <div class="print-paper" :class="[`is-${mode}`, { 'is-compact': mode === 'portrait' && columns.length > 8 }]">
         <header class="print-header">
-          <img v-if="branding.logoUrl" :src="branding.logoUrl" alt="" class="print-logo" />
-          <span v-else></span>
+          <span></span>
           <div class="print-id">
+            <img v-if="branding.logoUrl" :src="branding.logoUrl" alt="" class="print-logo" />
             <div class="print-school">{{ branding.appName }}</div>
             <div v-if="branding.appTagline" class="print-tag">{{ branding.appTagline }}</div>
           </div>
@@ -49,6 +49,27 @@
           </tfoot>
         </table>
         <div class="print-foot">{{ t('printing.rowsCount', { count: rows.length }) }}</div>
+
+        <!-- Further tables of the same report (e.g. the debtors under the collections) -->
+        <section v-for="(sec, k) in sections" :key="k" class="print-section">
+          <h2 class="print-subtitle">{{ sec.title }}</h2>
+          <table class="print-table">
+            <thead>
+              <tr><th v-for="c in sec.columns" :key="c.label" :class="`t-${c.align || 'start'}`">{{ c.label }}</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="(row, i) in sec.rows" :key="i">
+                <td v-for="c in sec.columns" :key="c.label" :class="`t-${c.align || 'start'}`">{{ cell(c, row, i) }}</td>
+              </tr>
+              <tr v-if="!sec.rows.length"><td :colspan="sec.columns.length" class="t-center">{{ t('printing.noRows') }}</td></tr>
+            </tbody>
+            <tfoot v-if="sec.footer?.length">
+              <tr v-for="(f, i) in sec.footer" :key="i">
+                <td v-for="(v, j) in f" :key="j" :class="j === 0 ? 't-start fw-bold' : `t-${sec.columns[j]?.align || 'start'} fw-bold`">{{ v }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </section>
       </div>
     </div>
   </Teleport>
@@ -72,6 +93,8 @@ const props = defineProps({
   /** Totals rows: arrays of cells, one per column */
   footer: { type: Array, default: () => [] },
   landscape: { type: Boolean, default: false },
+  /** More tables under the main one: [{ title, columns, rows, footer? }] */
+  sections: { type: Array, default: () => [] },
 })
 defineEmits(['update:modelValue'])
 
