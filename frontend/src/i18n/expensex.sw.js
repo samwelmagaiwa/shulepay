@@ -39,6 +39,15 @@ export default {
   creditNote: 'Yaliyonunuliwa kwa mkopo: yameidhinishwa, lakini bado yanadaiwa na msambazaji.',
   statement: 'Chapisha',
   none: 'Hakuna matumizi yanayolingana na vichujio hivi.',
+  cr: {
+    titleOwner: 'Maombi {count} ya kubadilisha matumizi yanasubiri idhini yako',
+    titleMine: 'Maombi yako ya kubadilisha matumizi',
+    status: { pending: 'Yanasubiri', approved: 'Yameidhinishwa', rejected: 'Yamekataliwa' },
+    field: { category_id: 'Kundi', amount_cents: 'Kiasi', description: 'Maelezo', vendor: 'Muuzaji', receipt_reference: 'Risiti', expense_date: 'Tarehe', notes: 'Maelezo ya ziada' },
+    reason: 'Sababu', note: 'Jibu la mmiliki', approve: 'Idhinisha mabadiliko', reject: 'Kataa',
+    formNote: 'Matumizi haya tayari yameidhinishwa. Mabadiliko yako yanatumwa kwa mmiliki na yanatumika tu akiidhinisha.',
+    reasonShort: 'Eleza kwa nini yabadilishwe (angalau herufi 5).',
+  },
   guide: {
     pendingTitle: 'Matumizi {count} yanasubiri idhini',
     pendingBody: 'Matumizi huhesabiwa tu baada ya mmiliki kuidhinisha.',

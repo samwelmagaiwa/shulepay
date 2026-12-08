@@ -38,6 +38,32 @@
       ⚠️ {{ t('expensex.overBudget', { category: budgetWarning.category, budget: budgetWarning.budget, over: formatTZS(budgetWarning.over_cents), planned: formatTZS(budgetWarning.planned_cents) }) }}
     </CAlert>
 
+    <CAlert v-if="infoMsg" color="info" dismissible class="ex-alert" @close="infoMsg = ''">{{ infoMsg }}</CAlert>
+
+    <!-- Change requests: the accountant asks, the owner decides -->
+    <div v-if="visibleRequests.length" class="ex-alert p-3 rounded border bg-body">
+      <div class="fw-semibold mb-2">🔔 {{ auth.isOwner ? t('expensex.cr.titleOwner', { count: pendingRequests.length }) : t('expensex.cr.titleMine') }}</div>
+      <div v-for="r in visibleRequests" :key="r.id" class="small border-top py-2">
+        <div class="fw-semibold">{{ r.expense?.description }} <span class="text-muted">· {{ r.requester?.name }}</span>
+          <CBadge :color="r.status === 'pending' ? 'warning' : r.status === 'approved' ? 'success' : 'danger'" class="ms-2">{{ t('expensex.cr.status.' + r.status) }}</CBadge>
+        </div>
+        <div v-for="(v, k) in r.changes" :key="k">
+          {{ t('expensex.cr.field.' + k) }}: <span class="text-muted text-decoration-line-through">{{ fmtChange(k, r.original?.[k]) }}</span> → <strong>{{ fmtChange(k, v) }}</strong>
+        </div>
+        <div class="text-muted">{{ t('expensex.cr.reason') }}: {{ r.reason }}</div>
+        <div v-if="r.decision_note" class="text-danger">{{ t('expensex.cr.note') }}: {{ r.decision_note }}</div>
+        <div v-if="auth.isOwner && r.status === 'pending'" class="mt-1 d-flex gap-2">
+          <CButton size="sm" color="success" :disabled="saving" @click="decideRequest(r, true)">{{ t('expensex.cr.approve') }}</CButton>
+          <CButton size="sm" color="danger" variant="outline" :disabled="saving" @click="crReject = r; crReason = ''; crError = ''">{{ t('expensex.cr.reject') }}</CButton>
+        </div>
+        <div v-if="crReject && crReject.id === r.id" class="mt-2">
+          <CFormTextarea v-model="crReason" rows="2" :placeholder="t('expensex.rejectReason')" />
+          <div v-if="crError" class="text-danger">{{ crError }}</div>
+          <CButton size="sm" color="danger" class="mt-1" :disabled="saving" @click="decideRequest(r, false)">{{ t('expensex.rejectConfirm') }}</CButton>
+        </div>
+      </div>
+    </div>
+
     <!-- ── Sticky header ── -->
     <div class="ex-sticky-header">
 
@@ -262,11 +288,16 @@
           </CCol>
           <CCol xs="12" sm="6">
             <label class="form-label fw-semibold">{{ t('common.date') }}</label>
-            <CFormInput v-model="addForm.expense_date" type="date" />
+            <CFormInput v-model="addForm.expense_date" type="date" :max="today" />
           </CCol>
           <CCol xs="12" sm="6">
             <label class="form-label fw-semibold">{{ t('expensex.receipt') }}</label>
             <CFormInput v-model="addForm.receipt_reference" :placeholder="t('expensex.receiptPlaceholder')" />
+          </CCol>
+          <CCol v-if="needsRequest" xs="12">
+            <CAlert color="info" class="py-2 mb-2">{{ t('expensex.cr.formNote') }}</CAlert>
+            <label class="form-label fw-semibold">{{ t('expensex.cr.reason') }} *</label>
+            <CFormTextarea v-model="addForm.reason" rows="2" />
           </CCol>
           <CCol xs="12">
             <label class="form-label fw-semibold">{{ t('expenses.additionalNotes') }}</label>
@@ -394,7 +425,9 @@ const canVoucher = (e) => !!e && e.status === 'approved'
 async function voucher(e) {
   actionError.value = (await openVoucher('expense', e.id)) || ''
 }
-const canEdit = (e) => !!e && e.status === 'pending'
+// Pending ones are edited directly. An approved one is signed off: the owner edits it, an accountant sends a change request.
+const canEdit = (e) => !!e && (e.status === 'pending' || (e.status === 'approved' && !e.supplier_bill_id))
+const needsRequest = computed(() => !!editingId.value && !auth.isOwner && store.expenses.find(x => x.id === editingId.value)?.status === 'approved')
 // only the owner / admin deletes spending (the accountant records it); an approved one needs a reason
 const canDelete = (e) => !!e && auth.isOwner && !e.supplier_bill_id
 
@@ -421,7 +454,7 @@ const saving = ref(false)
 const addError = ref('')
 const editingId = ref(null)
 const today = new Date().toISOString().slice(0, 10)
-const blankForm = () => ({ description: '', category_id: '', amount: '', vendor_name: '', supplier_id: '', expense_date: today, receipt_reference: '', notes: '' })
+const blankForm = () => ({ description: '', category_id: '', amount: '', vendor_name: '', supplier_id: '', expense_date: today, receipt_reference: '', notes: '', reason: '' })
 const addForm = ref(blankForm())
 
 // The field shows a grouped figure (500,000) while the form keeps a plain number; separators are stripped on the way in.
@@ -463,7 +496,9 @@ async function submitExpense() {
   if (!addForm.value.amount || addForm.value.amount <= 0) { addError.value = t('expenses.errorAmount'); return }
   if (!addForm.value.category_id) { addError.value = t('expenses.errorCategory'); return }
   saving.value = true
+  if (needsRequest.value && (addForm.value.reason || '').trim().length < 5) { addError.value = t('expensex.cr.reasonShort'); saving.value = false; return }
   const payload = {
+    ...(needsRequest.value ? { reason: addForm.value.reason.trim() } : {}),
     description: addForm.value.description,
     category_id: addForm.value.category_id,
     amount_cents: Math.round(addForm.value.amount * 100),
@@ -476,11 +511,40 @@ async function submitExpense() {
   try {
     const saved = editingId.value ? await store.updateExpense(editingId.value, payload) : await store.createExpense(payload)
     budgetWarning.value = saved?.budget_warning || null
+    if (saved?.pending_approval) { infoMsg.value = saved.message; loadRequests() }
     showAddModal.value = false
     editingId.value = null
     fetchData()
   } catch (e) {
     addError.value = e?.response?.data?.message || Object.values(e?.response?.data?.errors || {})[0]?.[0] || 'Hitilafu'
+  } finally {
+    saving.value = false
+  }
+}
+
+// ── change requests ──
+const infoMsg = ref('')
+const requests = ref([])
+const crReject = ref(null)
+const crReason = ref('')
+const crError = ref('')
+const pendingRequests = computed(() => requests.value.filter(r => r.status === 'pending'))
+// owner: the ones waiting; accountant: their pending and recently decided ones
+const visibleRequests = computed(() => auth.isOwner ? pendingRequests.value : requests.value.slice(0, 5))
+const fmtChange = (k, v) => (k === 'amount_cents' ? formatTZS(v) : String(v ?? '—'))
+async function loadRequests() {
+  try { requests.value = (await api.get('/expense-change-requests')).data.data || [] } catch {}
+}
+async function decideRequest(r, ok) {
+  if (!ok && (crReason.value || '').trim().length < 5) { crError.value = t('expensex.reasonShort'); return }
+  saving.value = true
+  try {
+    await api.post(`/expense-change-requests/${r.id}/${ok ? 'approve' : 'reject'}`, ok ? {} : { reason: crReason.value.trim() })
+    crReject.value = null
+    await loadRequests()
+    fetchData()
+  } catch (err) {
+    actionError.value = err?.response?.data?.message || 'Hitilafu'
   } finally {
     saving.value = false
   }
@@ -569,6 +633,7 @@ onMounted(async () => {
   window.addEventListener('scroll', closeCtx, true)
   try { await store.fetchCategories() } catch {}
   try { await fetchData() } catch {}
+  loadRequests()
 })
 onBeforeUnmount(() => {
   document.removeEventListener('click', closeCtx)

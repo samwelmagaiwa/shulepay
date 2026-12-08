@@ -7,7 +7,9 @@ use App\Http\Resources\ExpenseResource;
 use App\Models\AuditLog;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use App\Models\ExpenseChangeRequest;
 use App\Models\Refund;
+use App\Models\SchoolNotification;
 use App\Services\Budget\BudgetActuals;
 use App\Services\Suppliers\SupplierSetup;
 use App\Support\Tenant;
@@ -76,9 +78,9 @@ class ExpenseController extends Controller
             'description' => 'required|string|max:500',
             'vendor' => 'nullable|string|max:255',
             'receipt_reference' => 'nullable|string|max:255',
-            'expense_date' => 'required|date',
+            'expense_date' => 'required|date|before_or_equal:today',
             'notes' => 'nullable|string',
-        ]);
+        ], ['expense_date.before_or_equal' => __('messages.expense_date_future')]);
 
         $data['recorded_by'] = Tenant::actorId();
         $data['status'] = 'pending';
@@ -100,8 +102,14 @@ class ExpenseController extends Controller
 
     public function update(Request $request, Expense $expense): JsonResponse
     {
-        if ($expense->status !== 'pending') {
+        $isOwner = (bool) auth()->user()?->hasAnyRole(['owner', 'superadmin']);
+
+        if ($expense->status === 'rejected' || $expense->supplier_bill_id) {
             return response()->json(['message' => __('messages.only_pending_expenses_can_be_updated')], 422);
+        }
+        // Approved spending is signed off: the accountant can only ask for a change, the owner decides.
+        if ($expense->status === 'approved' && ! $isOwner) {
+            return $this->requestChange($request, $expense);
         }
 
         $data = $request->validate([
@@ -110,9 +118,9 @@ class ExpenseController extends Controller
             'description' => 'sometimes|required|string|max:500',
             'vendor' => 'nullable|string|max:255',
             'receipt_reference' => 'nullable|string|max:255',
-            'expense_date' => 'sometimes|required|date',
+            'expense_date' => 'sometimes|required|date|before_or_equal:today',
             'notes' => 'nullable|string',
-        ]);
+        ], ['expense_date.before_or_equal' => __('messages.expense_date_future')]);
 
         if ($link = SupplierSetup::linkFrom($request)) {
             $data['supplier_id'] = $link['id'];
@@ -124,6 +132,64 @@ class ExpenseController extends Controller
         AuditLog::record('expense.updated', $expense, $before, $data);
 
         return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)]);
+    }
+
+    private const CHANGEABLE = ['category_id', 'amount_cents', 'description', 'vendor', 'receipt_reference', 'expense_date', 'notes'];
+
+    /** The accountant's edit of an approved expense: stored as a request, the expense itself is untouched. */
+    private function requestChange(Request $request, Expense $expense): JsonResponse
+    {
+        $data = $request->validate([
+            'category_id' => 'sometimes|required|exists:expense_categories,id',
+            'amount_cents' => 'sometimes|required|integer|min:1',
+            'description' => 'sometimes|required|string|max:500',
+            'vendor' => 'nullable|string|max:255',
+            'receipt_reference' => 'nullable|string|max:255',
+            'expense_date' => 'sometimes|required|date|before_or_equal:today',
+            'notes' => 'nullable|string',
+            'reason' => 'required|string|min:5|max:500',
+        ], [
+            'reason.required' => __('messages.expense_change_reason'),
+            'reason.min' => __('messages.expense_change_reason'),
+            'expense_date.before_or_equal' => __('messages.expense_date_future'),
+        ]);
+
+        if (ExpenseChangeRequest::where('expense_id', $expense->id)->where('status', 'pending')->exists()) {
+            return response()->json(['message' => __('messages.expense_change_already_pending')], 422);
+        }
+
+        $current = $expense->only(self::CHANGEABLE);
+        $current['expense_date'] = $expense->expense_date?->toDateString();
+        $current['amount_cents'] = $expense->amount_cents->cents();
+        $changes = [];
+        foreach (array_intersect_key($data, array_flip(self::CHANGEABLE)) as $k => $v) {
+            if ((string) ($current[$k] ?? '') !== (string) ($v ?? '')) {
+                $changes[$k] = $v;
+            }
+        }
+        if ($changes === []) {
+            return response()->json(['message' => __('messages.expense_change_nothing')], 422);
+        }
+
+        $cr = ExpenseChangeRequest::create([
+            'school_id' => $expense->school_id,
+            'expense_id' => $expense->id,
+            'requested_by' => Tenant::actorId(),
+            'changes' => $changes,
+            'original' => array_intersect_key($current, $changes),
+            'reason' => trim($data['reason']),
+        ]);
+        AuditLog::record('expense.change_requested', $expense, $cr->original, $changes);
+        SchoolNotification::create([
+            'school_id' => $expense->school_id,
+            'type' => 'expense_change_request',
+            'title' => __('messages.expense_change_notify_title'),
+            'body' => __('messages.expense_change_notify_body', ['expense' => $expense->description, 'user' => auth()->user()?->name]),
+            'data' => ['expense_id' => $expense->id, 'change_request_id' => $cr->id],
+            'recipient_role' => 'owner',
+        ]);
+
+        return response()->json(['message' => __('messages.expense_change_sent'), 'change_request' => $cr, 'pending_approval' => true], 202);
     }
 
     public function destroy(Request $request, Expense $expense): JsonResponse

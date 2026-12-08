@@ -371,6 +371,11 @@ Route::middleware('auth:sanctum')->group(function () {
             ->middleware('role:'.UserRole::guard(UserRole::adminStaff()));
         Route::post('expenses/{expense}/reject', [ExpenseController::class, 'reject'])
             ->middleware('role:'.UserRole::guard(UserRole::adminStaff()));
+        Route::get('expense-change-requests', [\App\Http\Controllers\Accountant\ExpenseChangeRequestController::class, 'index']);
+        Route::post('expense-change-requests/{changeRequest}/approve', [\App\Http\Controllers\Accountant\ExpenseChangeRequestController::class, 'approve'])
+            ->middleware('role:'.UserRole::guard(UserRole::adminStaff()));
+        Route::post('expense-change-requests/{changeRequest}/reject', [\App\Http\Controllers\Accountant\ExpenseChangeRequestController::class, 'reject'])
+            ->middleware('role:'.UserRole::guard(UserRole::adminStaff()));
 
         // Payment vouchers (supplier payment / expense / payroll) — a printable A4 page
         Route::get('vouchers/{type}/{id}', [PaymentVoucherController::class, 'download'])

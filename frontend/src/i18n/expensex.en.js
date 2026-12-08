@@ -39,6 +39,15 @@ export default {
   creditNote: 'Bought on credit: approved, but still owed to the supplier.',
   statement: 'Print',
   none: 'No expenses match these filters.',
+  cr: {
+    titleOwner: '{count} change request(s) waiting for your approval',
+    titleMine: 'Your expense change requests',
+    status: { pending: 'Waiting', approved: 'Approved', rejected: 'Rejected' },
+    field: { category_id: 'Category', amount_cents: 'Amount', description: 'Description', vendor: 'Vendor', receipt_reference: 'Receipt', expense_date: 'Date', notes: 'Notes' },
+    reason: 'Reason', note: 'Owner\'s answer', approve: 'Approve change', reject: 'Reject',
+    formNote: 'This expense is already approved. Your change is sent to the owner and applies only when approved.',
+    reasonShort: 'Say why it must change (at least 5 characters).',
+  },
   guide: {
     pendingTitle: '{count} expense(s) are waiting for approval',
     pendingBody: 'Spending counts only after the owner approves it.',

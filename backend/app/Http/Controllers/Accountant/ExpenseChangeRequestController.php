@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Http\Controllers\Accountant;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\ExpenseChangeRequest;
+use App\Models\SchoolNotification;
+use App\Support\Tenant;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class ExpenseChangeRequestController extends Controller
+{
+    /** The owner sees every request; an accountant sees their own. */
+    public function index(Request $request): JsonResponse
+    {
+        $isOwner = (bool) auth()->user()?->hasAnyRole(['owner', 'superadmin']);
+        $rows = ExpenseChangeRequest::query()
+            ->with(['expense:id,description,amount_cents,expense_date,category_id', 'requester:id,name', 'decider:id,name'])
+            ->when(! $isOwner, fn ($q) => $q->where('requested_by', Tenant::actorId()))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
+            ->latest('id')->limit(200)->get();
+
+        return response()->json(['data' => $rows]);
+    }
+
+    public function approve(Request $request, ExpenseChangeRequest $changeRequest): JsonResponse
+    {
+        if ($changeRequest->status !== 'pending') {
+            return response()->json(['message' => __('messages.expense_change_not_pending')], 422);
+        }
+        $expense = $changeRequest->expense;
+        DB::transaction(function () use ($changeRequest, $expense) {
+            $before = $expense->toArray();
+            $expense->update($changeRequest->changes);
+            $changeRequest->update(['status' => 'approved', 'decided_by' => Tenant::actorId(), 'decided_at' => now()]);
+            AuditLog::record('expense.change_approved', $expense, $before, $changeRequest->changes);
+        });
+        $this->tell($changeRequest, 'approved');
+
+        return response()->json(['message' => __('messages.expense_change_approved')]);
+    }
+
+    public function reject(Request $request, ExpenseChangeRequest $changeRequest): JsonResponse
+    {
+        $data = $request->validate(['reason' => 'required|string|min:5|max:500'], [
+            'reason.required' => __('messages.expense_reject_reason'),
+            'reason.min' => __('messages.expense_reject_reason'),
+        ]);
+        if ($changeRequest->status !== 'pending') {
+            return response()->json(['message' => __('messages.expense_change_not_pending')], 422);
+        }
+        $changeRequest->update(['status' => 'rejected', 'decided_by' => Tenant::actorId(), 'decided_at' => now(), 'decision_note' => trim($data['reason'])]);
+        AuditLog::record('expense.change_rejected', $changeRequest->expense, [], ['reason' => $data['reason']]);
+        $this->tell($changeRequest, 'rejected');
+
+        return response()->json(['message' => __('messages.expense_change_rejected')]);
+    }
+
+    private function tell(ExpenseChangeRequest $cr, string $status): void
+    {
+        SchoolNotification::create([
+            'school_id' => $cr->school_id,
+            'type' => 'expense_change_decision',
+            'title' => __('messages.expense_change_decision_title'),
+            'body' => __('messages.expense_change_decision_body', ['expense' => $cr->expense?->description, 'status' => $status]),
+            'data' => ['expense_id' => $cr->expense_id, 'change_request_id' => $cr->id],
+            'recipient_role' => 'accountant',
+        ]);
+    }
+}
