@@ -1061,35 +1061,6 @@ class ReportController extends Controller
                         ],
                         $report['rows']
                     );
-
-                    $discountLabels = [
-                        'sibling' => __('exports.discount_sibling'), 'staff' => __('exports.discount_staff'),
-                        'sponsor' => __('exports.discount_sponsor'), 'other' => __('exports.discount_other'),
-                    ];
-                    $discountColors = ['sibling' => 'E0E7FF', 'staff' => 'D1FAE5', 'sponsor' => 'FEF3C7', 'other' => 'E5E7EB'];
-                    $sponsorshipLabels = [
-                        'half' => __('exports.sponsorship_half'), 'full' => __('exports.sponsorship_full'),
-                        'full_paid' => __('exports.sponsorship_full_paid'),
-                    ];
-                    $sponsorshipColors = ['half' => 'BAE6FD', 'full' => 'BBF7D0', 'full_paid' => 'FBCFE8'];
-
-                    $csvRows[] = ['', '', '', '', '', ''];
-
-                    $csvRowStyles[count($csvRows)] = ['bg' => '6366F1', 'color' => 'FFFFFF', 'bold' => true];
-                    $csvRows[] = [__('exports.discounts_by_type'), __('exports.students'), __('exports.amount_tzs'), '', '', ''];
-                    foreach ($report['by_discount_type'] ?? [] as $d) {
-                        $csvRowStyles[count($csvRows)] = ['bg' => $discountColors[$d['type']] ?? 'F3F4F6'];
-                        $csvRows[] = [$discountLabels[$d['type']] ?? $d['type'], $d['count'], round($d['amount_cents'] / 100), '', '', ''];
-                    }
-
-                    $csvRows[] = ['', '', '', '', '', ''];
-
-                    $csvRowStyles[count($csvRows)] = ['bg' => '0EA5E9', 'color' => 'FFFFFF', 'bold' => true];
-                    $csvRows[] = [__('exports.sponsorships_by_type'), __('exports.students'), __('exports.amount_collected_tzs'), '', '', ''];
-                    foreach ($report['by_sponsorship_type'] ?? [] as $s) {
-                        $csvRowStyles[count($csvRows)] = ['bg' => $sponsorshipColors[$s['type']] ?? 'F3F4F6'];
-                        $csvRows[] = [$sponsorshipLabels[$s['type']] ?? $s['type'], $s['count'], round($s['amount_cents'] / 100), '', '', ''];
-                    }
                 }
                 break;
 

@@ -34,17 +34,6 @@
     <p>{{ __('pdf.generated') }}: {{ now()->locale(app()->getLocale())->translatedFormat('d M Y H:i') }}</p>
 </div>
 
-<div class="summary-grid">
-    <div class="summary-box">
-        <div class="label">{{ __('pdf.total_debtors') }}</div>
-        <div class="value">{{ number_format($report['summary']['total_debtors']) }}</div>
-    </div>
-    <div class="summary-box">
-        <div class="label">{{ __('pdf.total_outstanding') }}</div>
-        <div class="value">TZS {{ number_format($report['summary']['total_outstanding_cents'] / 100, 2) }}</div>
-    </div>
-</div>
-
 @php
 $bucketLabels = [
     'current'    => __('pdf.bucket_current'),

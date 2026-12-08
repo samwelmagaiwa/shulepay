@@ -98,30 +98,6 @@
 
     <div class="border border-top-0 rounded-bottom p-2 p-md-3" id="print-area">
 
-      <!-- Print-only header -->
-      <div class="print-only mb-3 pb-2" style="border-bottom:2px solid #333;">
-        <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-          <img v-if="branding.logoUrl" :src="branding.logoUrl"
-               style="height:40px; width:40px; object-fit:contain; flex-shrink:0;" />
-          <div class="fw-bold fs-5">{{ schoolStore.activeSchool?.name || branding.appName }}</div>
-        </div>
-        <div class="fw-semibold">
-          {{ tabs.find(t => t.id === activeTab)?.label }} — {{ t('reports.title') }}
-        </div>
-        <div class="text-muted small mt-1" v-if="activeTab === 'collections'">
-          {{ t('reports.startDate') }}: {{ colFilters.date_from }} &nbsp;|&nbsp; {{ t('reports.endDate') }}: {{ colFilters.date_to }}
-        </div>
-        <div class="text-muted small mt-1" v-if="activeTab === 'vs'">{{ t('common.year') }}: {{ vsYear }}</div>
-        <div class="text-muted small mt-1" v-if="activeTab === 'income'">
-          {{ t('reports.startDate') }}: {{ incomeFilters.from }} &nbsp;|&nbsp; {{ t('reports.endDate') }}: {{ incomeFilters.to }}
-        </div>
-        <div class="text-muted small mt-1" v-if="activeTab === 'balance'">{{ t('reports.finStatement.asOf') }}: {{ balanceAsOf }}</div>
-        <div class="text-muted small mt-1" v-if="activeTab === 'cashflow'">
-          {{ t('reports.startDate') }}: {{ cashflowFilters.from }} &nbsp;|&nbsp; {{ t('reports.endDate') }}: {{ cashflowFilters.to }}
-        </div>
-        <div class="text-muted small mt-1">{{ t('common.printedAt') }}: {{ new Date().toLocaleString(dateLocale()) }}</div>
-      </div>
-
       <!-- Tab: Makusanyo (Collections) -->
       <div v-if="activeTab === 'collections'">
 
@@ -677,6 +653,8 @@
       </div>
 
     </div>
+
+    <PrintSheet v-model="printing" :title="printData.title" :lines="printData.lines" :columns="printData.columns" :rows="printData.rows" :footer="printData.footer" :landscape="printData.landscape" />
   </CContainer>
 </template>
 
@@ -687,6 +665,7 @@ import { useSchoolStore } from '@/stores/school'
 import { useBrandingStore } from '@/stores/branding'
 import api from '@/services/api'
 import { dateLocale } from '@/utils/dates'
+import PrintSheet from '@/components/PrintSheet.vue'
 
 const { t } = useI18n()
 const schoolStore = useSchoolStore()
@@ -1062,13 +1041,104 @@ const isExportingPdf = ref(false)
 const exportExcel = () => downloadReport('xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', isExportingExcel)
 const exportPdf = () => downloadReport('pdf', 'application/pdf', isExportingPdf)
 
-function printReport() {
-  // ensure data is loaded before printing
-  if (activeTab.value === 'collections' && !colRows.value.length && !loadingCol.value) {
-    loadCollections().then(() => window.print())
-  } else {
-    window.print()
+// ── Print: only the data of the open report (no cards, tabs or buttons), through the shared print sheet ──
+const printing = ref(false)
+const col = (label, value, align) => ({ label, value, align })
+const money = (c) => formatTZS(c)
+const period = (from, to) => `${t('reports.startDate')}: ${from} | ${t('reports.endDate')}: ${to}`
+// A statement is a list of [label, amount] lines; a line with no amount is a section heading.
+const statementColumns = () => [col(t('common.name'), (r) => r[0]), col(t('common.amount'), (r) => r[1], 'end')]
+
+const printData = computed(() => {
+  const title = tabs.value.find((x) => x.id === activeTab.value)?.label || t('reports.title')
+  const base = { title, lines: [], columns: [], rows: [], footer: [], landscape: false }
+  switch (activeTab.value) {
+    case 'collections': {
+      const st = colStats.value || {}
+      return { ...base, landscape: true, lines: [period(colFilters.value.date_from, colFilters.value.date_to)],
+        columns: [
+          col(t('common.date'), (r) => r.date),
+          col(t('reports.collectionsCol'), (r) => money(r.amount_cents), 'end'),
+          col(t('reports.totalDebt'), (r) => money(r.total_debt_cents), 'end'),
+          col(t('reports.totalPartialPaid'), (r) => money(r.total_partial_paid_cents), 'end'),
+          col(t('reports.paymentCount'), (r) => r.count, 'end'),
+          col(t('reports.debtorsCountColumn'), (r) => debtorCountFor(r), 'end'),
+        ],
+        rows: colRows.value,
+        footer: colRows.value.length ? [[t('common.total'), money(st.total_collected), money(st.total_outstanding), money(st.partial_paid_amount), st.total_payments || 0, '']] : [] }
+    }
+    case 'debtors':
+      return { ...base, landscape: true,
+        columns: [
+          col(t('reports.student'), (d) => [d.full_name, d.admission_number].filter(Boolean).join(' · ')),
+          col(t('common.class'), (d) => d.school_class),
+          col(t('reports.guardian'), (d) => [d.guardian_name, d.guardian_phone].filter(Boolean).join(' · ')),
+          col(t('reports.village'), (d) => d.village_street),
+          col(t('invoices.balance'), (d) => money(d.outstanding_cents), 'end'),
+          col(t('reports.termsNotPaid'), (d) => d.terms_not_paid),
+          col(t('reports.daysOverdue'), (d) => d.oldest_age || 0, 'end'),
+          col(t('reports.agingStatus'), (d) => agingLabel(d.oldest_age)),
+        ],
+        rows: debtors.value }
+    case 'byclass':
+      return { ...base, landscape: true,
+        columns: [
+          col(t('reports.classReport.class'), (c) => c.class_name),
+          col(t('reports.classReport.students'), (c) => c.student_count, 'end'),
+          col(t('reports.classReport.invoiced'), (c) => money(c.total_billed_cents), 'end'),
+          col(t('reports.classReport.collected'), (c) => money(c.total_collected_cents), 'end'),
+          col(t('reports.classReport.debt'), (c) => money(c.total_outstanding_cents), 'end'),
+          col(t('reports.classReport.paidInv'), (c) => c.paid_count || 0, 'end'),
+          col(t('reports.classReport.partialInv'), (c) => c.partial_count || 0, 'end'),
+          col(t('reports.classReport.unpaidInv'), (c) => c.unpaid_count || 0, 'end'),
+          col(t('reports.classReport.pct'), (c) => `${collectionPct(c)}%`, 'end'),
+        ],
+        rows: classData.value }
+    case 'vs':
+      return { ...base, lines: [`${t('common.year')}: ${vsYear.value}`],
+        columns: [
+          col(t('reports.month'), (r) => monthName(r.month)),
+          col(t('reports.collections'), (r) => money(r.collections_cents), 'end'),
+          col(t('reports.vsReport.expenses'), (r) => money(r.expenses_cents), 'end'),
+          col(t('reports.vsReport.surplus'), (r) => money(r.collections_cents - r.expenses_cents), 'end'),
+        ],
+        rows: vsData.value }
+    case 'income': {
+      const d = incomeData.value || {}
+      const f = (k) => t(`reports.finStatement.${k}`)
+      const rows = [[f('revenue'), ''], [f('feeCollections'), money(d.revenue?.fee_collections)], [f('totalRevenue'), money(d.revenue?.total)],
+        [f('expenses'), ''], ...(d.expenses?.by_category || []).map((c) => [c.category, money(c.amount_cents)]),
+        [f('payroll'), money(d.expenses?.payroll)], [f('totalExpenses'), money(d.expenses?.total)]]
+      return { ...base, lines: [period(incomeFilters.value.from, incomeFilters.value.to)], columns: statementColumns(), rows: incomeData.value ? rows : [],
+        footer: incomeData.value ? [[d.net_income_cents >= 0 ? f('netIncome') : f('netLoss'), money(d.net_income_cents)]] : [] }
+    }
+    case 'balance': {
+      const d = balanceData.value || {}
+      const f = (k) => t(`reports.finStatement.${k}`)
+      const rows = [[f('assets'), ''], [f('cashAndBank'), money(d.assets?.cash_and_bank?.amount_cents)], [f('receivables'), money(d.assets?.receivables?.amount_cents)],
+        [f('fixedAssets'), money(d.assets?.fixed_assets?.amount_cents)], [f('totalAssets'), money(d.assets?.total)],
+        [f('liabilities'), ''], [f('payables'), money(d.liabilities?.payables?.amount_cents)], [f('totalLiabilities'), money(d.liabilities?.total)],
+        [f('equity'), ''], [f('retainedEarnings'), money(d.equity?.retained)], [f('totalEquity'), money(d.equity?.total)]]
+      return { ...base, lines: [`${f('asOf')}: ${balanceAsOf.value}`], columns: statementColumns(), rows: balanceData.value ? rows : [] }
+    }
+    case 'cashflow': {
+      const d = cashflowData.value || {}
+      const f = (k) => t(`reports.finStatement.${k}`)
+      const out = (v) => `(${money(v)})`
+      const rows = [[f('operatingActivities'), ''], [f('feeCollections'), money(d.operating?.fee_collections)], [f('expensePayments'), out(d.operating?.expense_payments)],
+        [f('payrollPayments'), out(d.operating?.payroll_payments)], [f('supplierPayments'), out(d.operating?.supplier_payments)], [f('netOperating'), money(d.operating?.net)],
+        [f('investingActivities'), ''], [f('assetPurchases'), out(d.investing?.asset_purchases)], [f('netInvesting'), money(d.investing?.net)]]
+      return { ...base, lines: [period(cashflowFilters.value.from, cashflowFilters.value.to)], columns: statementColumns(), rows: cashflowData.value ? rows : [],
+        footer: cashflowData.value ? [[f('netChange'), money(d.net_change_cents)]] : [] }
+    }
   }
+  return base
+})
+
+async function printReport() {
+  // the report must be loaded before it can be printed
+  if (activeTab.value === 'collections' && !colRows.value.length && !loadingCol.value) await loadCollections()
+  printing.value = true
 }
 
 watch(activeTab, (tab) => {
@@ -1097,45 +1167,5 @@ onMounted(async () => { try { await loadCollections() } catch {} })
 </script>
 
 <style>
-.print-only { display: none; }
-
-@media print {
-  /* Hide everything except the print area. #print-area is nested several
-     layout levels deep (sidebar/header wrapper > router-view > this page),
-     not a direct child of #app — display:none on an ancestor can't be
-     undone by a display override on a descendant, which is why the old
-     `body > *` / `#app > *` rules produced a blank printed page. visibility
-     doesn't have that problem: a hidden ancestor doesn't force its
-     visible-again descendants to stay hidden. */
-  body * { visibility: hidden !important; }
-  #print-area, #print-area * { visibility: visible !important; }
-  .no-print { display: none !important; }
-  .print-only { display: block !important; }
-
-  /* Make print area fill the page */
-  #print-area {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    padding: 20px;
-    background: #fff;
-    color: #000;
-    font-size: 12px;
-  }
-
-  /* Show columns that are hidden on mobile */
-  .d-none { display: table-cell !important; }
-  .d-md-table-cell { display: table-cell !important; }
-  .d-md-block { display: block !important; }
-
-  /* Clean up card borders for print */
-  .card { break-inside: avoid; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { border: 1px solid #ccc; padding: 4px 8px; }
-  thead { background: #f5f5f5 !important; -webkit-print-color-adjust: exact; }
-
-  /* Page settings */
-  @page { margin: 15mm; size: A4 portrait; }
-}
+/* Printing goes through components/PrintSheet.vue (data only); nothing page-specific is needed here. */
 </style>

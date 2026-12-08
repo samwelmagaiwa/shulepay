@@ -29,38 +29,17 @@
     <p>{{ __('pdf.generated') }}: {{ now()->locale(app()->getLocale())->translatedFormat('d M Y H:i') }}</p>
 </div>
 
-<div class="section-title">{{ __('pdf.summary') }}</div>
-<div class="summary-grid">
-    <div class="summary-box">
-        <div class="label">{{ __('pdf.total_payments') }}</div>
-        <div class="value">{{ number_format($report['summary']['total_payments']) }}</div>
-    </div>
-    <div class="summary-box">
-        <div class="label">{{ __('pdf.total_collected') }}</div>
-        <div class="value">{{ number_format($report['summary']['total_amount_cents'] / 100, 2) }}</div>
-    </div>
-    <div class="summary-box">
-        <div class="label">{{ __('pdf.invoices') }}</div>
-        <div class="value">{{ number_format($report['summary']['invoice_count']) }}</div>
-    </div>
-    <div class="summary-box">
-        <div class="label">{{ __('pdf.paid') }}</div>
-        <div class="value">{{ number_format($report['summary']['paid_count']) }}</div>
-    </div>
-    <div class="summary-box">
-        <div class="label">{{ __('pdf.partial') }}</div>
-        <div class="value">{{ number_format($report['summary']['partial_count']) }}</div>
-    </div>
-    <div class="summary-box">
-        <div class="label">{{ __('pdf.unpaid') }}</div>
-        <div class="value">{{ number_format($report['summary']['unpaid_count']) }}</div>
-    </div>
-</div>
-
 <div class="section-title">{{ __('pdf.collections_by_period') }}</div>
 <table>
     <thead>
-        <tr><th>{{ __('pdf.period') }}</th><th>{{ __('pdf.payments') }}</th><th>{{ __('pdf.amount_tzs') }}</th></tr>
+        <tr>
+            <th>{{ __('exports.period') }}</th>
+            <th>{{ __('exports.collected_tzs') }}</th>
+            <th>{{ __('exports.total_debt_tzs') }}</th>
+            <th>{{ __('exports.partial_paid_tzs') }}</th>
+            <th>{{ __('exports.payment_count') }}</th>
+            <th>{{ __('exports.debtors_terms') }}</th>
+        </tr>
     </thead>
     <tbody>
         @php $grandTotal = 0; @endphp
@@ -68,14 +47,20 @@
             @php $grandTotal += $row['amount_cents']; @endphp
             <tr>
                 <td>{{ $row['period'] }}</td>
-                <td>{{ number_format($row['payment_count']) }}</td>
                 <td>{{ number_format($row['amount_cents'] / 100, 2) }}</td>
+                <td>{{ number_format(($row['total_debt_cents'] ?? 0) / 100, 2) }}</td>
+                <td>{{ number_format(($row['total_partial_paid_cents'] ?? 0) / 100, 2) }}</td>
+                <td>{{ number_format($row['payment_count']) }}</td>
+                <td>{{ implode('; ', $row['debtors'] ?? []) }}</td>
             </tr>
         @endforeach
         <tr class="total-row">
             <td>{{ __('pdf.total_caps') }}</td>
-            <td>{{ number_format($report['summary']['total_payments']) }}</td>
             <td>{{ number_format($grandTotal / 100, 2) }}</td>
+            <td></td>
+            <td></td>
+            <td>{{ number_format($report['summary']['total_payments']) }}</td>
+            <td></td>
         </tr>
     </tbody>
 </table>
