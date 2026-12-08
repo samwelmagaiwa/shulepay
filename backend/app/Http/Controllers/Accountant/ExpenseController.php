@@ -16,6 +16,8 @@ use App\Support\Tenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 class ExpenseController extends Controller
 {
@@ -73,7 +75,7 @@ class ExpenseController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'category_id' => 'required|exists:expense_categories,id',
+            'category_id' => ['required', $this->categoryRule()],
             'amount_cents' => 'required|integer|min:1',
             'description' => 'required|string|max:500',
             'vendor' => 'nullable|string|max:255',
@@ -113,7 +115,7 @@ class ExpenseController extends Controller
         }
 
         $data = $request->validate([
-            'category_id' => 'sometimes|required|exists:expense_categories,id',
+            'category_id' => ['sometimes', 'required', $this->categoryRule()],
             'amount_cents' => 'sometimes|required|integer|min:1',
             'description' => 'sometimes|required|string|max:500',
             'vendor' => 'nullable|string|max:255',
@@ -134,13 +136,19 @@ class ExpenseController extends Controller
         return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)]);
     }
 
+    /** A category must belong to this school: a bare `exists` rule ignores the tenant scope. */
+    private function categoryRule(): Exists
+    {
+        return Rule::exists('expense_categories', 'id')->where('school_id', Tenant::school()?->id);
+    }
+
     private const CHANGEABLE = ['category_id', 'amount_cents', 'description', 'vendor', 'receipt_reference', 'expense_date', 'notes'];
 
     /** The accountant's edit of an approved expense: stored as a request, the expense itself is untouched. */
     private function requestChange(Request $request, Expense $expense): JsonResponse
     {
         $data = $request->validate([
-            'category_id' => 'sometimes|required|exists:expense_categories,id',
+            'category_id' => ['sometimes', 'required', $this->categoryRule()],
             'amount_cents' => 'sometimes|required|integer|min:1',
             'description' => 'sometimes|required|string|max:500',
             'vendor' => 'nullable|string|max:255',

@@ -4,15 +4,20 @@ namespace App\Http\Controllers\Accountant;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\ExpenseCategory;
 use App\Models\ExpenseChangeRequest;
 use App\Models\SchoolNotification;
 use App\Support\Tenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 class ExpenseChangeRequestController extends Controller
 {
+    /** Only these columns may ever be written by an approved request. */
+    private const APPLICABLE = ['category_id', 'amount_cents', 'description', 'vendor', 'receipt_reference', 'expense_date', 'notes'];
+
     /** The owner sees every request; an accountant sees their own. */
     public function index(Request $request): JsonResponse
     {
@@ -20,7 +25,7 @@ class ExpenseChangeRequestController extends Controller
         $rows = ExpenseChangeRequest::query()
             ->with(['expense:id,description,amount_cents,expense_date,category_id', 'requester:id,name', 'decider:id,name'])
             ->when(! $isOwner, fn ($q) => $q->where('requested_by', Tenant::actorId()))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
+            ->when(in_array($request->query('status'), ['pending', 'approved', 'rejected'], true), fn ($q) => $q->where('status', $request->query('status')))
             ->latest('id')->limit(200)->get();
 
         return response()->json(['data' => $rows]);
@@ -28,16 +33,27 @@ class ExpenseChangeRequestController extends Controller
 
     public function approve(Request $request, ExpenseChangeRequest $changeRequest): JsonResponse
     {
-        if ($changeRequest->status !== 'pending') {
+        $applied = DB::transaction(function () use ($changeRequest) {
+            // Lock the request so a double click or two owners cannot apply it twice.
+            $cr = ExpenseChangeRequest::whereKey($changeRequest->id)->lockForUpdate()->first();
+            $expense = $cr?->expense;
+            if (! $cr || $cr->status !== 'pending' || ! $expense) {
+                return false;
+            }
+            // The category may have been removed since the request was made.
+            if (isset($cr->changes['category_id']) && ! ExpenseCategory::whereKey($cr->changes['category_id'])->exists()) {
+                return false;
+            }
+            $before = $expense->toArray();
+            $expense->update(Arr::only($cr->changes, self::APPLICABLE));
+            $cr->update(['status' => 'approved', 'decided_by' => Tenant::actorId(), 'decided_at' => now()]);
+            AuditLog::record('expense.change_approved', $expense, $before, $cr->changes);
+
+            return true;
+        });
+        if (! $applied) {
             return response()->json(['message' => __('messages.expense_change_not_pending')], 422);
         }
-        $expense = $changeRequest->expense;
-        DB::transaction(function () use ($changeRequest, $expense) {
-            $before = $expense->toArray();
-            $expense->update($changeRequest->changes);
-            $changeRequest->update(['status' => 'approved', 'decided_by' => Tenant::actorId(), 'decided_at' => now()]);
-            AuditLog::record('expense.change_approved', $expense, $before, $changeRequest->changes);
-        });
         $this->tell($changeRequest, 'approved');
 
         return response()->json(['message' => __('messages.expense_change_approved')]);

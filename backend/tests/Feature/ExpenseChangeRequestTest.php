@@ -98,4 +98,18 @@ class ExpenseChangeRequestTest extends TestCase
         $this->as($this->owner)->putJson("/api/expenses/{$this->expense->id}", ['description' => 'Direct'])->assertOk();
         $this->assertSame('Direct', $this->expense->fresh()->description);
     }
+
+    public function test_a_category_of_another_school_is_refused(): void
+    {
+        $other = School::create(['name' => 'Nyingine', 'code' => 'OTH', 'slug' => 'nyingine', 'level' => 'primary']);
+        $foreign = ExpenseCategory::create(['school_id' => $other->id, 'name' => 'Ngeni', 'type' => 'operational']);
+
+        $this->as($this->accountant)->putJson("/api/expenses/{$this->expense->id}", ['category_id' => $foreign->id, 'reason' => 'sababu nzuri'])
+            ->assertStatus(422)->assertJsonValidationErrors('category_id');
+    }
+
+    public function test_sql_in_the_status_filter_is_ignored(): void
+    {
+        $this->as($this->owner)->getJson("/api/expense-change-requests?status=pending'%20OR%201=1--")->assertOk();
+    }
 }
