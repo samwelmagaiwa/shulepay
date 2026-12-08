@@ -475,7 +475,7 @@ const blankForm = () => ({ description: '', category_id: '', amount: '', vendor_
 const addForm = ref(blankForm())
 
 // ── fuel expenses: the vehicle that took the fuel (same name rule as the server: Fuel, Fuels, Mafuta) ──
-const FUEL_NAME = /(fuel|fuels|mafuta)/i
+const FUEL_NAME = /\b(fuel|fuels|mafuta)\b/i
 const vehicles = ref([])
 const vehicleMissing = ref(false)
 const isFuelCategory = computed(() => FUEL_NAME.test(categories.value.find(c => c.id === addForm.value.category_id)?.name || ''))
