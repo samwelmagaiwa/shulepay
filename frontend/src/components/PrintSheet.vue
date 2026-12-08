@@ -20,7 +20,8 @@
       <div class="print-paper" :class="[`is-${mode}`, { 'is-compact': mode === 'portrait' && columns.length > 8 }]">
         <header class="print-header">
           <img v-if="branding.logoUrl" :src="branding.logoUrl" alt="" class="print-logo" />
-          <div class="flex-grow-1">
+          <span v-else></span>
+          <div class="print-id">
             <div class="print-school">{{ branding.appName }}</div>
             <div v-if="branding.appTagline" class="print-tag">{{ branding.appTagline }}</div>
           </div>
