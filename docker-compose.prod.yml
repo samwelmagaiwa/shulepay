@@ -32,6 +32,12 @@ services:
       SMS_SENDER_ID: ${SMS_SENDER_ID:-ShulePay}
       # ShuleAI assistant. Empty switches it off (the endpoint answers "not configured").
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # Private uploads (student photos, supplier bills/documents, asset photos): see backend/config/private_files.php.
+      # Set any of these in /www/shulepay/.env, then recreate the backend: docker compose -f docker-compose.prod.yml up -d backend
+      PRIVATE_FILES_LINK_MINUTES: ${PRIVATE_FILES_LINK_MINUTES:-60}
+      PRIVATE_FILES_BROWSER_CACHE_SECONDS: ${PRIVATE_FILES_BROWSER_CACHE_SECONDS:-600}
+      PRIVATE_FILES_REQUESTS_PER_MINUTE: ${PRIVATE_FILES_REQUESTS_PER_MINUTE:-300}
+      PRIVATE_FILES_FOLDERS: ${PRIVATE_FILES_FOLDERS:-student-photos,supplier-bills,supplier-documents,assets}
     volumes:
       - backend_storage:/var/www/html/storage
     expose:

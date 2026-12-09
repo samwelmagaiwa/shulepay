@@ -95,7 +95,7 @@ Route::post('auth/activate/complete', [AccountActivationController::class, 'comp
 // authenticated, school-scoped responses hand out is the authorization, so the links work in <img> and new tabs.
 Route::get('files/{path}', [PrivateFileController::class, 'show'])
     ->where('path', '.*')
-    ->middleware(['signed:relative', 'throttle:300,1'])
+    ->middleware(['signed:relative', 'throttle:private-files'])
     ->name('private-files.show');
 
 // 2FA — public because user is not yet authenticated when calling these

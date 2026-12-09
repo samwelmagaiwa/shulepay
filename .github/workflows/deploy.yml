@@ -233,6 +233,8 @@ jobs:
             # The AI key lives only on the server (not in git or the secrets list):
             # read it before the file is rewritten below and write it back after.
             GEMINI_API_KEY=$(grep '^GEMINI_API_KEY=' /www/shulepay/.env 2>/dev/null | head -1 | cut -d= -f2-)
+            # Private-file link settings (PRIVATE_FILES_*) are tuned on the server: carry them over the same way.
+            PRIVATE_FILES_LINES=$(grep '^PRIVATE_FILES_[A-Z_]*=' /www/shulepay/.env 2>/dev/null || true)
             printf 'APP_ENV=production\n'                  > /www/shulepay/.env
             printf 'APP_DEBUG=false\n'                    >> /www/shulepay/.env
             printf 'DB_CONNECTION=mysql\n'                >> /www/shulepay/.env
@@ -252,6 +254,7 @@ jobs:
             printf 'FRONTEND_IMAGE=magaiwa/magreth-frontend\n'  >> /www/shulepay/.env
             printf 'IMAGE_TAG=%s\n' "$IMAGE_TAG"          >> /www/shulepay/.env
             if [ -n "$GEMINI_API_KEY" ]; then printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" >> /www/shulepay/.env; fi
+            if [ -n "$PRIVATE_FILES_LINES" ]; then printf '%s\n' "$PRIVATE_FILES_LINES" >> /www/shulepay/.env; fi
             chmod 600 /www/shulepay/.env
 
       - name: Copy deploy files to server

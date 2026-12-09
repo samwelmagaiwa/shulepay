@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * GET /api/files/{path}?expires=..&signature=.. — serves a private upload to whoever holds a valid signed link.
  * The signature (checked by the route's `signed:relative` middleware) is the authorization: links are only
- * produced by authenticated, school-scoped API responses and stop working after PrivateFiles::LINK_MINUTES.
+ * produced by authenticated, school-scoped API responses and stop working after private_files.link_minutes (config).
  * No bearer token is needed, so the links work in <img src> and in a new tab.
  */
 class PrivateFileController extends Controller
@@ -22,7 +22,7 @@ class PrivateFileController extends Controller
         abort_unless($disk, 404);
 
         $headers = [
-            'Cache-Control' => 'private, max-age=600',
+            'Cache-Control' => 'private, max-age='.PrivateFiles::browserCacheSeconds(),
             'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'no-referrer',
         ];

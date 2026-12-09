@@ -49,7 +49,7 @@ class PrivateFilesTest extends TestCase
         $path = PrivateFiles::store(UploadedFile::fake()->image('a.png'), 'assets');
         $url = PrivateFiles::url($path);
 
-        $this->travel(PrivateFiles::LINK_MINUTES + 1)->minutes();
+        $this->travel(PrivateFiles::linkMinutes() + 1)->minutes();
 
         $this->get($url)->assertForbidden();
     }
@@ -83,5 +83,42 @@ class PrivateFilesTest extends TestCase
         Storage::disk('public')->put('supplier-documents/legacy.pdf', '%PDF-1.4');
 
         $this->get(PrivateFiles::url('supplier-documents/legacy.pdf'))->assertOk();
+    }
+
+    // ── Settings come from config/private_files.php (PRIVATE_FILES_* in .env) ──
+
+    public function test_the_link_lifetime_is_configurable(): void
+    {
+        config(['private_files.link_minutes' => 5]);
+        $path = PrivateFiles::store(UploadedFile::fake()->image('a.png'), 'assets');
+        $url = PrivateFiles::url($path);
+
+        $this->travel(4)->minutes();
+        $this->get($url)->assertOk();
+        $this->travel(2)->minutes();
+        $this->get($url)->assertForbidden();
+    }
+
+    public function test_the_private_folders_are_configurable(): void
+    {
+        config(['private_files.folders' => ['student-photos']]);
+
+        $this->assertNotNull(PrivateFiles::url('student-photos/a.jpg'));
+        $this->assertNull(PrivateFiles::url('assets/a.jpg'));
+    }
+
+    public function test_the_browser_cache_never_outlives_the_link(): void
+    {
+        config(['private_files.link_minutes' => 2, 'private_files.browser_cache_seconds' => 3600]);
+        $path = PrivateFiles::store(UploadedFile::fake()->image('a.png'), 'assets');
+
+        $this->get(PrivateFiles::url($path))->assertHeader('Cache-Control', 'max-age=120, private');
+    }
+
+    public function test_the_public_disk_is_refused_even_if_configured(): void
+    {
+        config(['private_files.disk' => 'public']);
+
+        $this->assertSame('local', PrivateFiles::disk());
     }
 }

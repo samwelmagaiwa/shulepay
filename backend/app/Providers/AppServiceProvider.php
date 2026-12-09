@@ -71,6 +71,9 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinutes(15, 60)->by('twofa-ip|'.$request->ip()),
         ]);
 
+        // Signed file links (student photos, bills...): limit set in config/private_files.php.
+        RateLimiter::for('private-files', fn (Request $request) => Limit::perMinute((int) config('private_files.requests_per_minute', 300))->by('files|'.$request->ip()));
+
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(120)->by($request->user()?->id ?: $request->ip());
         });

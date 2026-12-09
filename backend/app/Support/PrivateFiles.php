@@ -13,17 +13,37 @@ use Illuminate\Support\Facades\URL;
  */
 class PrivateFiles
 {
-    public const DISK = 'local';
+    // Settings live in config/private_files.php (driven by PRIVATE_FILES_* in .env), not here.
 
-    /** Folders held privately. Anything else (school logos, branding) stays public on purpose. */
-    public const FOLDERS = ['student-photos', 'supplier-bills', 'supplier-documents', 'assets'];
+    /** The disk private uploads use. The public disk is refused even if configured: it would undo the point. */
+    public static function disk(): string
+    {
+        $disk = (string) config('private_files.disk', 'local');
 
-    /** How long a link handed to the browser keeps working. */
-    public const LINK_MINUTES = 60;
+        return $disk === 'public' || $disk === '' ? 'local' : $disk;
+    }
+
+    /** @return list<string> folders held privately; anything else (school logos, branding) stays public */
+    public static function folders(): array
+    {
+        return config('private_files.folders', []);
+    }
+
+    /** How long a link handed to the browser keeps working, in minutes. */
+    public static function linkMinutes(): int
+    {
+        return (int) config('private_files.link_minutes', 60);
+    }
+
+    /** How long the browser may keep an opened file, in seconds: never past the link's own lifetime. */
+    public static function browserCacheSeconds(): int
+    {
+        return min((int) config('private_files.browser_cache_seconds', 600), self::linkMinutes() * 60);
+    }
 
     public static function store(UploadedFile $file, string $folder): string
     {
-        return $file->store($folder, self::DISK);
+        return $file->store($folder, self::disk());
     }
 
     /** A relative signed link (no host in the signature, so it survives the proxies in front of the app). */
@@ -33,7 +53,7 @@ class PrivateFiles
             return null;
         }
 
-        return URL::temporarySignedRoute('private-files.show', now()->addMinutes(self::LINK_MINUTES), ['path' => $path], absolute: false);
+        return URL::temporarySignedRoute('private-files.show', now()->addMinutes(self::linkMinutes()), ['path' => $path], absolute: false);
     }
 
     /** Remove a file wherever it is: an upload from before the move may still sit on the public disk. */
@@ -42,14 +62,14 @@ class PrivateFiles
         if (! $path) {
             return;
         }
-        Storage::disk(self::DISK)->delete($path);
+        Storage::disk(self::disk())->delete($path);
         Storage::disk('public')->delete($path);
     }
 
     /** The disk that holds the file now, or null. */
     public static function diskFor(string $path): ?string
     {
-        foreach ([self::DISK, 'public'] as $disk) {
+        foreach ([self::disk(), 'public'] as $disk) {
             if (Storage::disk($disk)->exists($path)) {
                 return $disk;
             }
@@ -65,7 +85,7 @@ class PrivateFiles
         }
         $folder = strtok($path, '/');
 
-        return in_array($folder, self::FOLDERS, true) && substr_count($path, '/') >= 1;
+        return in_array($folder, self::folders(), true) && substr_count($path, '/') >= 1;
     }
 
     /**
@@ -78,10 +98,10 @@ class PrivateFiles
     public static function moveFromPublic(): array
     {
         $public = Storage::disk('public');
-        $private = Storage::disk(self::DISK);
+        $private = Storage::disk(self::disk());
         $result = ['moved' => 0, 'skipped' => 0, 'failed' => []];
 
-        foreach (self::FOLDERS as $folder) {
+        foreach (self::folders() as $folder) {
             foreach ($public->allFiles($folder) as $path) {
                 $size = $public->size($path);
                 if (! $private->exists($path) || $private->size($path) !== $size) {
