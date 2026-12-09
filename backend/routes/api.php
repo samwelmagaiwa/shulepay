@@ -74,6 +74,7 @@ use App\Http\Controllers\Shared\TermController;
 use App\Http\Controllers\Shared\UserSettingsController;
 use App\Http\Controllers\Sms\SmsController;
 use App\Http\Controllers\Staff\MyPayrollController;
+use App\Http\Controllers\Superadmin\PrivateFileSettingController;
 use App\Http\Controllers\Superadmin\RolePermissionController;
 use App\Http\Controllers\Superadmin\SuperadminUserController;
 use App\Http\Controllers\Transport\FuelLogController;
@@ -612,6 +613,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('users/{user}/reactivate', [SuperadminUserController::class, 'reactivate']);
         Route::put('users/{user}/permissions', [SuperadminUserController::class, 'syncPermissions']);
         Route::put('users/{user}/restrict', [SuperadminUserController::class, 'restrictPermissions']);
+
+        // Signed links to private uploads: lifetime, browser cache, rate limit, on/off.
+        Route::get('private-file-settings', [PrivateFileSettingController::class, 'show']);
+        Route::put('private-file-settings', [PrivateFileSettingController::class, 'update']);
     });
 
     // Parent portal — read-only, own children only

@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
 
@@ -55,7 +56,72 @@ async function save() {
   }
 }
 
-onMounted(load)
+// ── Private file links (superadmin only) ─────────────────────────────
+// Signed links to student photos, supplier bills/documents and asset photos.
+// Saved values are used by the server from the next request on.
+const auth          = useAuthStore()
+const files         = ref({ enabled: true, link_minutes: 60, browser_cache_seconds: 600, requests_per_minute: 300 })
+const filesBounds   = ref(null)
+const filesLoading  = ref(false)
+const filesSaving   = ref(false)
+const filesSuccess  = ref('')
+const filesError    = ref('')
+const filesErrors   = ref({})
+
+function applyFiles(data) {
+  files.value = {
+    enabled: data.enabled,
+    link_minutes: data.link_minutes,
+    browser_cache_seconds: data.browser_cache_seconds,
+    requests_per_minute: data.requests_per_minute,
+  }
+  filesBounds.value = data.bounds
+}
+
+async function loadFiles() {
+  filesLoading.value = true
+  filesError.value = ''
+  try {
+    const { data } = await api.get('/superadmin/private-file-settings')
+    applyFiles(data)
+  } catch {
+    filesError.value = t('sessionSettings.loadFailed')
+  } finally {
+    filesLoading.value = false
+  }
+}
+
+async function saveFiles() {
+  filesSaving.value = true
+  filesSuccess.value = ''
+  filesError.value = ''
+  filesErrors.value = {}
+  try {
+    const { data } = await api.put('/superadmin/private-file-settings', files.value)
+    applyFiles(data)
+    filesSuccess.value = t('sessionSettings.saved')
+    setTimeout(() => { filesSuccess.value = '' }, 3000)
+  } catch (e) {
+    filesErrors.value = e.response?.data?.errors || {}
+    const first = Object.values(filesErrors.value)[0]
+    filesError.value = (Array.isArray(first) ? first[0] : first)
+                    || e.response?.data?.message
+                    || t('sessionSettings.saveFailed')
+  } finally {
+    filesSaving.value = false
+  }
+}
+
+const fileFields = [
+  { key: 'link_minutes',          unit: 'minutes' },
+  { key: 'browser_cache_seconds', unit: 'seconds' },
+  { key: 'requests_per_minute',   unit: 'perMinute' },
+]
+
+onMounted(() => {
+  load()
+  if (auth.isSuperAdmin) loadFiles()
+})
 </script>
 
 <template>
@@ -133,5 +199,78 @@ onMounted(load)
         </div>
       </div>
     </div>
+
+    <!-- Private file links: superadmin only -->
+    <template v-if="auth.isSuperAdmin">
+      <div class="mt-4 mb-3">
+        <h5 class="fw-bold mb-1">{{ t('sessionSettings.filesTitle') }}</h5>
+        <div class="text-muted small">{{ t('sessionSettings.filesSubtitle') }}</div>
+      </div>
+
+      <div class="alert alert-success py-2 small mb-2" v-if="filesSuccess">✅ {{ filesSuccess }}</div>
+      <div class="alert alert-danger py-2 small mb-2" v-if="filesError">⚠️ {{ filesError }}</div>
+
+      <div class="card border-0 shadow-sm" style="max-width:560px;">
+        <div class="card-body p-4" style="position:relative;">
+          <div
+            v-if="filesLoading"
+            class="d-flex align-items-center justify-content-center"
+            style="position:absolute;inset:0;background:rgba(255,255,255,.75);z-index:10;border-radius:inherit;"
+          >
+            <div class="text-center text-muted">
+              <div class="spinner-border spinner-border-sm mb-1" role="status"></div>
+              <div class="small">{{ t('common.loading') }}</div>
+            </div>
+          </div>
+
+          <div class="form-check form-switch mb-1">
+            <input
+              id="files-enabled"
+              v-model="files.enabled"
+              class="form-check-input"
+              type="checkbox"
+              role="switch"
+              :disabled="filesLoading"
+            />
+            <label class="form-check-label fw-semibold" for="files-enabled">
+              {{ files.enabled ? t('sessionSettings.filesOn') : t('sessionSettings.filesOff') }}
+            </label>
+          </div>
+          <div class="form-text mb-3">
+            {{ files.enabled ? t('sessionSettings.filesOnHint') : t('sessionSettings.filesOffHint') }}
+          </div>
+
+          <div class="row g-3">
+            <div class="col-12" v-for="f in fileFields" :key="f.key">
+              <label class="form-label fw-semibold mb-1">{{ t('sessionSettings.files_' + f.key) }}</label>
+              <div class="input-group" style="max-width:240px;">
+                <input
+                  v-model.number="files[f.key]"
+                  type="number"
+                  class="form-control"
+                  :class="{ 'is-invalid': filesErrors[f.key] }"
+                  :min="filesBounds?.[f.key]?.min"
+                  :max="filesBounds?.[f.key]?.max"
+                  :disabled="filesLoading || (f.key === 'link_minutes' && !files.enabled)"
+                />
+                <span class="input-group-text">{{ t('sessionSettings.' + f.unit) }}</span>
+              </div>
+              <div class="form-text">
+                {{ t('sessionSettings.files_' + f.key + 'Hint') }}
+                <span v-if="filesBounds?.[f.key]">{{ t('sessionSettings.rangeHint', { min: filesBounds[f.key].min, max: filesBounds[f.key].max }) }}</span>
+              </div>
+              <div class="invalid-feedback d-block" v-if="filesErrors[f.key]">{{ filesErrors[f.key][0] }}</div>
+            </div>
+          </div>
+
+          <div class="mt-4">
+            <button class="btn btn-primary" :disabled="filesSaving || filesLoading" @click="saveFiles">
+              <span v-if="filesSaving" class="spinner-border spinner-border-sm me-1" role="status"></span>
+              {{ t('common.save') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </template>
   </div>
 </template>

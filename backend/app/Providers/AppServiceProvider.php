@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\Sms\BeemGateway;
 use App\Services\Sms\KilakonaGateway;
 use App\Services\Sms\SmsGatewayInterface;
+use App\Support\PrivateFiles;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -71,8 +72,8 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinutes(15, 60)->by('twofa-ip|'.$request->ip()),
         ]);
 
-        // Signed file links (student photos, bills...): limit set in config/private_files.php.
-        RateLimiter::for('private-files', fn (Request $request) => Limit::perMinute((int) config('private_files.requests_per_minute', 300))->by('files|'.$request->ip()));
+        // Signed file links (student photos, bills...): the superadmin's setting, else config/private_files.php.
+        RateLimiter::for('private-files', fn (Request $request) => Limit::perMinute(PrivateFiles::requestsPerMinute())->by('files|'.$request->ip()));
 
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(120)->by($request->user()?->id ?: $request->ip());
