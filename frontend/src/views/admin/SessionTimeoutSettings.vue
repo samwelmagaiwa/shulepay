@@ -127,16 +127,18 @@ onMounted(() => {
 
 <template>
   <div class="container-fluid px-4 py-3">
-    <div class="mb-3">
+    <!-- Session timeout and private file links side by side; stacked on narrow screens -->
+    <div class="row g-4">
+    <div class="col-12 col-xl-6 d-flex flex-column">
+    <div class="mb-3 settings-head">
       <h5 class="fw-bold mb-1">{{ t('sessionSettings.title') }}</h5>
       <div class="text-muted small">{{ t('sessionSettings.subtitle') }}</div>
     </div>
 
-    <div class="alert alert-success py-2 small mb-2" v-if="success">✅ {{ success }}</div>
-    <div class="alert alert-danger py-2 small mb-2" v-if="error">⚠️ {{ error }}</div>
-
-    <div class="card border-0 shadow-sm" style="max-width:560px;">
+    <div class="card border-0 shadow-sm flex-grow-1">
       <div class="card-body p-4" style="position:relative;">
+        <div class="alert alert-success py-2 small mb-3" v-if="success">✅ {{ success }}</div>
+        <div class="alert alert-danger py-2 small mb-3" v-if="error">⚠️ {{ error }}</div>
         <div
           v-if="loading"
           class="d-flex align-items-center justify-content-center"
@@ -201,18 +203,19 @@ onMounted(() => {
       </div>
     </div>
 
+    </div>
+
     <!-- Private file links: superadmin only -->
-    <template v-if="auth.isSuperAdmin">
-      <div class="mt-4 mb-3">
+    <div v-if="auth.isSuperAdmin" class="col-12 col-xl-6 d-flex flex-column">
+      <div class="mb-3 settings-head">
         <h5 class="fw-bold mb-1">{{ t('sessionSettings.filesTitle') }}</h5>
         <div class="text-muted small">{{ t('sessionSettings.filesSubtitle') }}</div>
       </div>
 
-      <div class="alert alert-success py-2 small mb-2" v-if="filesSuccess">✅ {{ filesSuccess }}</div>
-      <div class="alert alert-danger py-2 small mb-2" v-if="filesError">⚠️ {{ filesError }}</div>
-
-      <div class="card border-0 shadow-sm" style="max-width:560px;">
+      <div class="card border-0 shadow-sm flex-grow-1">
         <div class="card-body p-4" style="position:relative;">
+          <div class="alert alert-success py-2 small mb-3" v-if="filesSuccess">✅ {{ filesSuccess }}</div>
+          <div class="alert alert-danger py-2 small mb-3" v-if="filesError">⚠️ {{ filesError }}</div>
           <div
             v-if="filesLoading"
             class="d-flex align-items-center justify-content-center"
@@ -272,6 +275,14 @@ onMounted(() => {
           </div>
         </div>
       </div>
-    </template>
+    </div>
+    </div>
   </div>
 </template>
+
+<style scoped>
+/* Titles above the two cards keep the same height side by side, so the cards line up. */
+@media (min-width: 1200px) {
+  .settings-head { min-height: 4.5rem; }
+}
+</style>
