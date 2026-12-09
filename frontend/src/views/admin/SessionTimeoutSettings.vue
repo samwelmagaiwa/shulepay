@@ -112,10 +112,11 @@ async function saveFiles() {
   }
 }
 
+// Keys written out in full so the i18n checker can see every one of them.
 const fileFields = [
-  { key: 'link_minutes',          unit: 'minutes' },
-  { key: 'browser_cache_seconds', unit: 'seconds' },
-  { key: 'requests_per_minute',   unit: 'perMinute' },
+  { key: 'link_minutes',          label: 'sessionSettings.files_link_minutes',          hint: 'sessionSettings.files_link_minutesHint',          unit: 'sessionSettings.minutes' },
+  { key: 'browser_cache_seconds', label: 'sessionSettings.files_browser_cache_seconds', hint: 'sessionSettings.files_browser_cache_secondsHint', unit: 'sessionSettings.seconds' },
+  { key: 'requests_per_minute',   label: 'sessionSettings.files_requests_per_minute',   hint: 'sessionSettings.files_requests_per_minuteHint',   unit: 'sessionSettings.perMinute' },
 ]
 
 onMounted(() => {
@@ -242,7 +243,7 @@ onMounted(() => {
 
           <div class="row g-3">
             <div class="col-12" v-for="f in fileFields" :key="f.key">
-              <label class="form-label fw-semibold mb-1">{{ t('sessionSettings.files_' + f.key) }}</label>
+              <label class="form-label fw-semibold mb-1">{{ t(f.label) }}</label>
               <div class="input-group" style="max-width:240px;">
                 <input
                   v-model.number="files[f.key]"
@@ -253,10 +254,10 @@ onMounted(() => {
                   :max="filesBounds?.[f.key]?.max"
                   :disabled="filesLoading || (f.key === 'link_minutes' && !files.enabled)"
                 />
-                <span class="input-group-text">{{ t('sessionSettings.' + f.unit) }}</span>
+                <span class="input-group-text">{{ t(f.unit) }}</span>
               </div>
               <div class="form-text">
-                {{ t('sessionSettings.files_' + f.key + 'Hint') }}
+                {{ t(f.hint) }}
                 <span v-if="filesBounds?.[f.key]">{{ t('sessionSettings.rangeHint', { min: filesBounds[f.key].min, max: filesBounds[f.key].max }) }}</span>
               </div>
               <div class="invalid-feedback d-block" v-if="filesErrors[f.key]">{{ filesErrors[f.key][0] }}</div>
