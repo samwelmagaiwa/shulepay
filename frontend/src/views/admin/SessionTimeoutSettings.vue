@@ -133,12 +133,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="container-fluid px-4 py-3">
-    <div class="st-page-head mb-3">
-      <h4 class="fw-bold mb-1 text-uppercase">{{ t('sessionSettings.title') }}</h4>
-      <div class="text-muted small">{{ t('sessionSettings.subtitle') }}</div>
-    </div>
-
+  <div class="container-fluid px-3 pt-2 pb-3">
     <div class="st-sheet shadow-sm">
       <!-- ── SECTION 1: session timeout ── -->
       <div class="st-bar">{{ t('sessionSettings.section1') }}</div>
@@ -269,7 +264,7 @@ onMounted(() => {
 .st-sheet {
   background: var(--cui-body-bg, #fff);
   border-radius: 10px;
-  padding: 24px;
+  padding: 16px;
 }
 .st-bar {
   background: #132a46;
@@ -277,17 +272,17 @@ onMounted(() => {
   font-weight: 700;
   letter-spacing: .02em;
   text-transform: uppercase;
-  padding: 18px 26px;
+  padding: 11px 20px;
   border-radius: 6px;
-  margin-bottom: 26px;
+  margin-bottom: 12px;
 }
-.st-body { margin-bottom: 28px; }
+.st-body { margin-bottom: 14px; }
 .st-grid {
   border-top: 1px solid var(--cui-border-color, #e3e8ef);
   border-left: 1px solid var(--cui-border-color, #e3e8ef);
 }
 .st-cell {
-  padding: 22px;
+  padding: 14px 18px;
   border-right: 1px solid var(--cui-border-color, #e3e8ef);
   border-bottom: 1px solid var(--cui-border-color, #e3e8ef);
 }
@@ -295,7 +290,7 @@ onMounted(() => {
   background: var(--cui-tertiary-bg, #f0f0f2);
   color: var(--cui-secondary-color, #5b5e6b);
   font-weight: 600;
-  padding: 16px 22px;
+  padding: 10px 18px;
   border-right: 1px solid var(--cui-border-color, #e3e8ef);
   border-bottom: 1px solid var(--cui-border-color, #e3e8ef);
 }
@@ -306,29 +301,30 @@ onMounted(() => {
   letter-spacing: .06em;
   text-transform: uppercase;
   color: var(--cui-secondary-color, #5b6b82);
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 .st-req { color: #e55353; }
-.st-input { height: 48px; }
+.st-input { height: 42px; }
 .st-input::placeholder { font-style: italic; }
-.st-switch { min-height: 48px; display: flex; align-items: center; gap: .5rem; }
+.st-switch { min-height: 42px; display: flex; align-items: center; gap: .5rem; }
 .st-switch .form-check-input { width: 2.6em; height: 1.4em; margin-top: 0; }
-.st-hint { font-size: .8rem; color: var(--cui-secondary-color, #6c757d); margin-top: 8px; }
+.st-hint { font-size: .8rem; color: var(--cui-secondary-color, #6c757d); margin-top: 6px; }
 .st-overlay {
   position: absolute; inset: 0; z-index: 10;
   display: flex; align-items: center; justify-content: center;
   background: rgba(255, 255, 255, .6);
 }
 .st-footer { margin-top: 4px; }
+/* The app's own green (header, active menu), so saving does not look like another section bar. */
 .st-save {
-  background: #132a46;
+  background: #007f3e;
   color: #fff;
   font-weight: 700;
   letter-spacing: .04em;
   text-transform: uppercase;
-  padding: 14px;
+  padding: 11px;
   border-radius: 8px;
 }
-.st-save:hover:not(:disabled) { background: #1c3a60; color: #fff; }
-.st-save:disabled { background: #132a46; color: #fff; opacity: .7; }
+.st-save:hover:not(:disabled) { background: #00692f; color: #fff; }
+.st-save:disabled { background: #007f3e; color: #fff; opacity: .7; }
 </style>
