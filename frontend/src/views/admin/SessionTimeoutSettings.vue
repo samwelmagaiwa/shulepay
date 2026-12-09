@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
@@ -119,6 +119,13 @@ const fileFields = [
   { key: 'requests_per_minute',   label: 'sessionSettings.files_requests_per_minute',   hint: 'sessionSettings.files_requests_per_minuteHint',   unit: 'sessionSettings.perMinute' },
 ]
 
+// One button saves the whole page: the session policy, and for a superadmin the file-link settings too.
+const anySaving = computed(() => saving.value || filesSaving.value)
+async function saveAll() {
+  await save()
+  if (auth.isSuperAdmin) await saveFiles()
+}
+
 onMounted(() => {
   load()
   if (auth.isSuperAdmin) loadFiles()
@@ -127,37 +134,30 @@ onMounted(() => {
 
 <template>
   <div class="container-fluid px-4 py-3">
-    <!-- Session timeout and private file links side by side; stacked on narrow screens -->
-    <div class="row g-4">
-    <div class="col-12 col-xl-6 d-flex flex-column">
-    <div class="mb-3 settings-head">
-      <h5 class="fw-bold mb-1">{{ t('sessionSettings.title') }}</h5>
+    <div class="st-page-head mb-3">
+      <h4 class="fw-bold mb-1 text-uppercase">{{ t('sessionSettings.title') }}</h4>
       <div class="text-muted small">{{ t('sessionSettings.subtitle') }}</div>
     </div>
 
-    <div class="card border-0 shadow-sm flex-grow-1">
-      <div class="card-body p-4" style="position:relative;">
+    <div class="st-sheet shadow-sm">
+      <!-- ── SECTION 1: session timeout ── -->
+      <div class="st-bar">{{ t('sessionSettings.section1') }}</div>
+
+      <div class="st-body" style="position:relative;">
+        <div v-if="loading" class="st-overlay">
+          <div class="spinner-border spinner-border-sm" role="status"></div>
+        </div>
         <div class="alert alert-success py-2 small mb-3" v-if="success">✅ {{ success }}</div>
         <div class="alert alert-danger py-2 small mb-3" v-if="error">⚠️ {{ error }}</div>
-        <div
-          v-if="loading"
-          class="d-flex align-items-center justify-content-center"
-          style="position:absolute;inset:0;background:rgba(255,255,255,.75);z-index:10;border-radius:inherit;"
-        >
-          <div class="text-center text-muted">
-            <div class="spinner-border spinner-border-sm mb-1" role="status"></div>
-            <div class="small">{{ t('common.loading') }}</div>
-          </div>
-        </div>
 
-        <div class="row g-3">
-          <div class="col-12">
-            <label class="form-label fw-semibold mb-1">{{ t('sessionSettings.idleMinutes') }}</label>
-            <div class="input-group" style="max-width:220px;">
+        <div class="row g-0 st-grid">
+          <div class="col-12 col-md-6 st-cell">
+            <label class="st-label">{{ t('sessionSettings.idleMinutes') }} <span class="st-req">*</span></label>
+            <div class="input-group">
               <input
                 v-model.number="idleMinutes"
                 type="number"
-                class="form-control"
+                class="form-control st-input"
                 :class="{ 'is-invalid': fieldErrors.idle_minutes }"
                 :min="bounds?.idle_minutes?.min"
                 :max="bounds?.idle_minutes?.max"
@@ -165,20 +165,20 @@ onMounted(() => {
               />
               <span class="input-group-text">{{ t('sessionSettings.minutes') }}</span>
             </div>
-            <div class="form-text">
+            <div class="st-hint">
               {{ t('sessionSettings.idleMinutesHint') }}
               <span v-if="bounds">{{ t('sessionSettings.rangeHint', { min: bounds.idle_minutes.min, max: bounds.idle_minutes.max }) }}</span>
             </div>
             <div class="invalid-feedback d-block" v-if="fieldErrors.idle_minutes">{{ fieldErrors.idle_minutes[0] }}</div>
           </div>
 
-          <div class="col-12">
-            <label class="form-label fw-semibold mb-1">{{ t('sessionSettings.warningSeconds') }}</label>
-            <div class="input-group" style="max-width:220px;">
+          <div class="col-12 col-md-6 st-cell">
+            <label class="st-label">{{ t('sessionSettings.warningSeconds') }} <span class="st-req">*</span></label>
+            <div class="input-group">
               <input
                 v-model.number="warningSeconds"
                 type="number"
-                class="form-control"
+                class="form-control st-input"
                 :class="{ 'is-invalid': fieldErrors.warning_seconds }"
                 :min="bounds?.warning_seconds?.min"
                 :max="bounds?.warning_seconds?.max"
@@ -186,72 +186,56 @@ onMounted(() => {
               />
               <span class="input-group-text">{{ t('sessionSettings.seconds') }}</span>
             </div>
-            <div class="form-text">
+            <div class="st-hint">
               {{ t('sessionSettings.warningSecondsHint') }}
               <span v-if="bounds">{{ t('sessionSettings.rangeHint', { min: bounds.warning_seconds.min, max: bounds.warning_seconds.max }) }}</span>
             </div>
             <div class="invalid-feedback d-block" v-if="fieldErrors.warning_seconds">{{ fieldErrors.warning_seconds[0] }}</div>
           </div>
         </div>
-
-        <div class="mt-4">
-          <button class="btn btn-primary" :disabled="saving || loading" @click="save">
-            <span v-if="saving" class="spinner-border spinner-border-sm me-1" role="status"></span>
-            {{ t('common.save') }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    </div>
-
-    <!-- Private file links: superadmin only -->
-    <div v-if="auth.isSuperAdmin" class="col-12 col-xl-6 d-flex flex-column">
-      <div class="mb-3 settings-head">
-        <h5 class="fw-bold mb-1">{{ t('sessionSettings.filesTitle') }}</h5>
-        <div class="text-muted small">{{ t('sessionSettings.filesSubtitle') }}</div>
       </div>
 
-      <div class="card border-0 shadow-sm flex-grow-1">
-        <div class="card-body p-4" style="position:relative;">
+      <!-- ── SECTION 2: private file links (superadmin only) ── -->
+      <template v-if="auth.isSuperAdmin">
+        <div class="st-bar">{{ t('sessionSettings.section2') }}</div>
+
+        <div class="st-body" style="position:relative;">
+          <div v-if="filesLoading" class="st-overlay">
+            <div class="spinner-border spinner-border-sm" role="status"></div>
+          </div>
           <div class="alert alert-success py-2 small mb-3" v-if="filesSuccess">✅ {{ filesSuccess }}</div>
           <div class="alert alert-danger py-2 small mb-3" v-if="filesError">⚠️ {{ filesError }}</div>
-          <div
-            v-if="filesLoading"
-            class="d-flex align-items-center justify-content-center"
-            style="position:absolute;inset:0;background:rgba(255,255,255,.75);z-index:10;border-radius:inherit;"
-          >
-            <div class="text-center text-muted">
-              <div class="spinner-border spinner-border-sm mb-1" role="status"></div>
-              <div class="small">{{ t('common.loading') }}</div>
+
+          <div class="row g-0 st-grid">
+            <div class="col-12 st-band">{{ t('sessionSettings.filesSubtitle') }}</div>
+
+            <div class="col-12 col-md-6 col-xl-3 st-cell">
+              <label class="st-label" for="files-enabled">{{ t('sessionSettings.filesSwitch') }} <span class="st-req">*</span></label>
+              <div class="form-check form-switch st-switch">
+                <input
+                  id="files-enabled"
+                  v-model="files.enabled"
+                  class="form-check-input"
+                  type="checkbox"
+                  role="switch"
+                  :disabled="filesLoading"
+                />
+                <label class="form-check-label fw-semibold" for="files-enabled">
+                  {{ files.enabled ? t('sessionSettings.filesOn') : t('sessionSettings.filesOff') }}
+                </label>
+              </div>
+              <div class="st-hint">
+                {{ files.enabled ? t('sessionSettings.filesOnHint') : t('sessionSettings.filesOffHint') }}
+              </div>
             </div>
-          </div>
 
-          <div class="form-check form-switch mb-1">
-            <input
-              id="files-enabled"
-              v-model="files.enabled"
-              class="form-check-input"
-              type="checkbox"
-              role="switch"
-              :disabled="filesLoading"
-            />
-            <label class="form-check-label fw-semibold" for="files-enabled">
-              {{ files.enabled ? t('sessionSettings.filesOn') : t('sessionSettings.filesOff') }}
-            </label>
-          </div>
-          <div class="form-text mb-3">
-            {{ files.enabled ? t('sessionSettings.filesOnHint') : t('sessionSettings.filesOffHint') }}
-          </div>
-
-          <div class="row g-3">
-            <div class="col-12" v-for="f in fileFields" :key="f.key">
-              <label class="form-label fw-semibold mb-1">{{ t(f.label) }}</label>
-              <div class="input-group" style="max-width:240px;">
+            <div class="col-12 col-md-6 col-xl-3 st-cell" v-for="f in fileFields" :key="f.key">
+              <label class="st-label">{{ t(f.label) }} <span class="st-req">*</span></label>
+              <div class="input-group">
                 <input
                   v-model.number="files[f.key]"
                   type="number"
-                  class="form-control"
+                  class="form-control st-input"
                   :class="{ 'is-invalid': filesErrors[f.key] }"
                   :min="filesBounds?.[f.key]?.min"
                   :max="filesBounds?.[f.key]?.max"
@@ -259,30 +243,92 @@ onMounted(() => {
                 />
                 <span class="input-group-text">{{ t(f.unit) }}</span>
               </div>
-              <div class="form-text">
+              <div class="st-hint">
                 {{ t(f.hint) }}
                 <span v-if="filesBounds?.[f.key]">{{ t('sessionSettings.rangeHint', { min: filesBounds[f.key].min, max: filesBounds[f.key].max }) }}</span>
               </div>
               <div class="invalid-feedback d-block" v-if="filesErrors[f.key]">{{ filesErrors[f.key][0] }}</div>
             </div>
           </div>
-
-          <div class="mt-4">
-            <button class="btn btn-primary" :disabled="filesSaving || filesLoading" @click="saveFiles">
-              <span v-if="filesSaving" class="spinner-border spinner-border-sm me-1" role="status"></span>
-              {{ t('common.save') }}
-            </button>
-          </div>
         </div>
+      </template>
+
+      <!-- ── One save for the whole page ── -->
+      <div class="st-footer">
+        <button class="btn st-save w-100" :disabled="anySaving || loading" @click="saveAll">
+          <span v-if="anySaving" class="spinner-border spinner-border-sm me-2" role="status"></span>
+          {{ t('common.save') }}
+        </button>
       </div>
-    </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* Titles above the two cards keep the same height side by side, so the cards line up. */
-@media (min-width: 1200px) {
-  .settings-head { min-height: 4.5rem; }
+/* Sectioned form: navy section bars, a bordered grid of fields, small uppercase labels. */
+.st-sheet {
+  background: var(--cui-body-bg, #fff);
+  border-radius: 10px;
+  padding: 24px;
 }
+.st-bar {
+  background: #132a46;
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  padding: 18px 26px;
+  border-radius: 6px;
+  margin-bottom: 26px;
+}
+.st-body { margin-bottom: 28px; }
+.st-grid {
+  border-top: 1px solid var(--cui-border-color, #e3e8ef);
+  border-left: 1px solid var(--cui-border-color, #e3e8ef);
+}
+.st-cell {
+  padding: 22px;
+  border-right: 1px solid var(--cui-border-color, #e3e8ef);
+  border-bottom: 1px solid var(--cui-border-color, #e3e8ef);
+}
+.st-band {
+  background: var(--cui-tertiary-bg, #f0f0f2);
+  color: var(--cui-secondary-color, #5b5e6b);
+  font-weight: 600;
+  padding: 16px 22px;
+  border-right: 1px solid var(--cui-border-color, #e3e8ef);
+  border-bottom: 1px solid var(--cui-border-color, #e3e8ef);
+}
+.st-label {
+  display: block;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--cui-secondary-color, #5b6b82);
+  margin-bottom: 12px;
+}
+.st-req { color: #e55353; }
+.st-input { height: 48px; }
+.st-input::placeholder { font-style: italic; }
+.st-switch { min-height: 48px; display: flex; align-items: center; gap: .5rem; }
+.st-switch .form-check-input { width: 2.6em; height: 1.4em; margin-top: 0; }
+.st-hint { font-size: .8rem; color: var(--cui-secondary-color, #6c757d); margin-top: 8px; }
+.st-overlay {
+  position: absolute; inset: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .6);
+}
+.st-footer { margin-top: 4px; }
+.st-save {
+  background: #132a46;
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  padding: 14px;
+  border-radius: 8px;
+}
+.st-save:hover:not(:disabled) { background: #1c3a60; color: #fff; }
+.st-save:disabled { background: #132a46; color: #fff; opacity: .7; }
 </style>
