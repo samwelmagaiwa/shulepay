@@ -9,6 +9,7 @@ use App\Services\Sms\SmsService;
 use App\Services\Sms\SmsTemplates;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class PaymentProcessor
 {
@@ -17,9 +18,26 @@ class PaymentProcessor
         private SmsService $smsService
     ) {}
 
+    /**
+     * Record a fee payment against an invoice.
+     *
+     * The invoice row is locked for the whole transaction, so two cashiers paying the same invoice at once are
+     * handled one after the other: the second sees the balance the first one left and cannot take it below zero.
+     * The guardians' SMS goes out only after the payment is committed, so nobody is told about a payment that was
+     * rolled back, and the network call does not hold the lock.
+     *
+     * @throws ValidationException when the amount is more than the balance still due
+     */
     public function record(Invoice $invoice, array $data): Payment
     {
-        return DB::transaction(function () use ($invoice, $data) {
+        $payment = DB::transaction(function () use ($invoice, $data) {
+            $locked = self::lock($invoice);
+
+            $due = $locked->balanceDueCents();
+            if ((int) $data['amount_cents'] > $due) {
+                throw ValidationException::withMessages(['amount_cents' => __('messages.payment_exceeds_balance', ['balance' => number_format(intdiv($due, 100))])]);
+            }
+
             $receipt = $this->receiptService->issue($invoice->student_id);
 
             $payment = Payment::withoutGlobalScope('school')->create([
@@ -35,19 +53,30 @@ class PaymentProcessor
                 'notes' => $data['notes'] ?? null,
             ]);
 
-            $invoice->syncStatus();
+            $locked->syncStatus();
 
             AuditLog::record('payment_recorded', $payment, [], $payment->toArray());
 
-            $payment->loadMissing(['invoice.student']);
-            try {
-                $message = SmsTemplates::paymentConfirmed($payment);
-                $this->smsService->notifyGuardians($payment->invoice->student, $message);
-            } catch (\Throwable $e) {
-                Log::warning('[PaymentProcessor] Payment SMS failed: '.$e->getMessage());
-            }
-
-            return $payment->load(['receipt', 'invoice.student']);
+            return $payment;
         });
+
+        $payment->load(['receipt', 'invoice.student']);
+        try {
+            $this->smsService->notifyGuardians($payment->invoice->student, SmsTemplates::paymentConfirmed($payment));
+        } catch (\Throwable $e) {
+            // The payment is saved; a failed text must not undo it or hide it from the cashier.
+            Log::warning('[PaymentProcessor] Payment SMS failed: '.$e->getMessage());
+        }
+
+        return $payment;
+    }
+
+    /**
+     * The invoice, re-read and locked for the rest of the current transaction (school scope aside: the caller has
+     * already found it through that scope). Its payments are summed fresh, not from a relation loaded earlier.
+     */
+    public static function lock(Invoice $invoice): Invoice
+    {
+        return $invoice->newQueryWithoutScopes()->whereKey($invoice->getKey())->lockForUpdate()->firstOrFail();
     }
 }

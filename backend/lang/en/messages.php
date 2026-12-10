@@ -168,6 +168,7 @@ return [
     'expense_change_decision_body' => 'The change to ":expense" was :status.',
     'expense_vehicle_required' => 'Select the vehicle (plate number) that took this fuel.',
     'expense_litres_required' => 'Enter how many litres of fuel were bought.',
+    'payment_exceeds_balance' => 'This is more than the balance still due on the invoice (TZS :balance).',
     'expense_vehicle_invalid' => 'That vehicle is not registered in this school. Register it under Transport first.',
     'expense_school_required' => 'Choose a school (top right) before recording a fuel expense, so the vehicle can be matched to it.',
 ];

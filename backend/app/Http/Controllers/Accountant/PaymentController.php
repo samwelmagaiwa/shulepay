@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PaymentController extends Controller
 {
@@ -77,8 +78,18 @@ class PaymentController extends Controller
         $before = $payment->toArray();
 
         DB::transaction(function () use ($payment, $data) {
+            $invoice = $payment->invoice ? PaymentProcessor::lock($payment->invoice) : null;
+
+            // A corrected amount may use this payment's own share of the invoice plus what is still due, no more.
+            if ($invoice && isset($data['amount_cents'])) {
+                $room = $invoice->balanceDueCents() + $payment->amount_cents->cents();
+                if ((int) $data['amount_cents'] > $room) {
+                    throw ValidationException::withMessages(['amount_cents' => __('messages.payment_exceeds_balance', ['balance' => number_format(intdiv($room, 100))])]);
+                }
+            }
+
             $payment->update($data);
-            $payment->invoice?->syncStatus();
+            $invoice?->syncStatus();
         });
 
         AuditLog::record('payment.updated', $payment, $before, $data);
@@ -110,8 +121,9 @@ class PaymentController extends Controller
         AuditLog::record('payment.reversed', $payment, $payment->toArray(), []);
 
         DB::transaction(function () use ($payment, $invoice) {
+            $locked = $invoice ? PaymentProcessor::lock($invoice) : null;
             $payment->delete();
-            $invoice?->syncStatus();
+            $locked?->syncStatus();
         });
 
         return response()->json(['message' => __('messages.payment_reversed')]);
