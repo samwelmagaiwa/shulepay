@@ -61,7 +61,7 @@ class FuelExpenseTest extends TestCase
 
     private function body(array $over = []): array
     {
-        return $over + ['category_id' => $this->fuel->id, 'amount_cents' => 14_704_800, 'description' => 'Diesel', 'expense_date' => now()->toDateString(), 'vehicle_id' => $this->bus->id];
+        return $over + ['category_id' => $this->fuel->id, 'amount_cents' => 14_704_800, 'description' => 'Diesel', 'expense_date' => now()->toDateString(), 'vehicle_id' => $this->bus->id, 'litres' => 48.76];
     }
 
     private function fill(string $date, int $cents, ?Vehicle $v = null, string $status = 'approved'): Expense
@@ -232,5 +232,79 @@ class FuelExpenseTest extends TestCase
 
         $this->assertSame($this->school->id, $v['school_id']);
         $this->assertSame('Msingi', $v['school_name']);
+    }
+
+    // ── Litres ─────────────────────────────────────────────────
+
+    public function test_a_new_fuel_expense_needs_its_litres_and_keeps_them(): void
+    {
+        $this->as($this->accountant)->postJson('/api/expenses', $this->body(['litres' => null]))
+            ->assertStatus(422)->assertJsonValidationErrors('litres');
+        $this->as($this->accountant)->postJson('/api/expenses', $this->body(['litres' => 0]))
+            ->assertStatus(422)->assertJsonValidationErrors('litres');
+
+        $this->as($this->accountant)->postJson('/api/expenses', $this->body(['litres' => '48.756']))
+            ->assertCreated()->assertJsonPath('litres', 48.76);
+    }
+
+    public function test_other_categories_keep_no_litres(): void
+    {
+        $this->as($this->accountant)->postJson('/api/expenses', $this->body(['category_id' => $this->other->id, 'litres' => 30]))
+            ->assertCreated()->assertJsonPath('litres', null);
+    }
+
+    public function test_an_old_fuel_expense_without_litres_can_still_be_edited_and_given_them(): void
+    {
+        $e = $this->fill('2026-01-09', 100, null, 'pending');
+
+        $this->as($this->accountant)->putJson("/api/expenses/{$e->id}", ['description' => 'Diesel 50L'])->assertOk()->assertJsonPath('litres', null);
+        $this->as($this->accountant)->putJson("/api/expenses/{$e->id}", ['litres' => 50])->assertOk()->assertJsonPath('litres', 50);
+    }
+
+    public function test_the_report_gives_litres_and_the_price_per_litre(): void
+    {
+        $a = $this->fill('2026-01-09', 19_660_000);   // TZS 196,600
+        $a->update(['litres' => 48.76]);
+        $b = $this->fill('2026-01-15', 19_853_500);   // TZS 198,535
+        $b->update(['litres' => 49.24]);
+        $this->fill('2026-01-19', 10_000_000);        // litres not known: counted in cost, not in litres
+
+        $v = $this->as($this->owner)->getJson('/api/transport/fuel/from-expenses')->assertOk()->json('data.vehicles.0');
+
+        $this->assertEquals(98.0, $v['total_litres']);
+        $this->assertSame(2, $v['fills_with_litres']);
+        $this->assertSame((int) round((19_660_000 + 19_853_500) / 98.0), $v['avg_price_per_litre_cents']);
+        $rows = collect($v['rows'])->keyBy('date');
+        $this->assertEquals(48.76, $rows['2026-01-09']['litres']);
+        $this->assertSame((int) round(19_660_000 / 48.76), $rows['2026-01-09']['price_per_litre_cents']);
+        $this->assertNull($rows['2026-01-19']['litres']);
+        $this->assertNull($rows['2026-01-19']['price_per_litre_cents']);
+    }
+
+    public function test_litres_written_in_old_descriptions_are_copied_into_the_column(): void
+    {
+        $make = fn (string $desc, ?int $vehicle) => Expense::create([
+            'school_id' => $this->school->id, 'category_id' => $this->fuel->id, 'amount_cents' => 100, 'description' => $desc,
+            'expense_date' => '2026-01-09', 'status' => 'approved', 'vehicle_id' => $vehicle, 'recorded_by' => $this->owner->id,
+        ]);
+        $litre = $make('48.76 litre', $this->bus->id);
+        $lita = $make('94 lita', $this->bus->id);
+        $short = $make('50L', $this->bus->id);
+        $comma = $make('12,5 ltr', $this->bus->id);
+        $bare = $make('75', $this->bus->id);               // may not be litres: left alone
+        $sentence = $make('Diesel 40 litre for trip', $this->bus->id);
+        $noVehicle = $make('30 litre', null);
+
+        $migration = require database_path('migrations/2026_12_10_100000_expenses_litres.php');
+        $migration->up();
+
+        $this->assertEquals(48.76, $litre->fresh()->litres);
+        $this->assertEquals(94.0, $lita->fresh()->litres);
+        $this->assertEquals(50.0, $short->fresh()->litres);
+        $this->assertEquals(12.5, $comma->fresh()->litres);
+        $this->assertNull($bare->fresh()->litres);
+        $this->assertNull($sentence->fresh()->litres);
+        $this->assertNull($noVehicle->fresh()->litres);
+        $this->assertSame('48.76 litre', $litre->fresh()->description);   // descriptions untouched
     }
 }

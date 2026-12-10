@@ -167,6 +167,7 @@ return [
     'expense_change_decision_title' => 'Your expense change was decided',
     'expense_change_decision_body' => 'The change to ":expense" was :status.',
     'expense_vehicle_required' => 'Select the vehicle (plate number) that took this fuel.',
+    'expense_litres_required' => 'Enter how many litres of fuel were bought.',
     'expense_vehicle_invalid' => 'That vehicle is not registered in this school. Register it under Transport first.',
     'expense_school_required' => 'Choose a school (top right) before recording a fuel expense, so the vehicle can be matched to it.',
 ];

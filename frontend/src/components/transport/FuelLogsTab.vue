@@ -74,6 +74,8 @@ const manySchools = computed(() => new Set((expenseFuel.value?.vehicles || []).m
 const expenseColumns = computed(() => [
   { key: 'date', label: t('transport.fuel.fromExpenses.date'), w: 'minmax(100px, 1fr)' },
   { key: 'amount_cents', label: t('transport.fuel.fromExpenses.amount'), w: 'minmax(120px, 1.1fr)', align: 'end' },
+  { key: 'litres', label: t('transport.fuel.fromExpenses.litres'), w: 'minmax(90px, .8fr)', align: 'end' },
+  { key: 'price_per_litre_cents', label: t('transport.fuel.fromExpenses.pricePerLitre'), w: 'minmax(120px, 1fr)', align: 'end' },
   { key: 'days_since_previous', label: t('transport.fuel.fromExpenses.gap'), w: 'minmax(150px, 1.2fr)', align: 'end' },
   { key: 'recorded_by', label: t('transport.fuel.fromExpenses.recordedBy'), w: 'minmax(120px, 1.2fr)' },
   { key: 'source', label: t('transport.fuel.fromExpenses.sourceCol'), w: 'minmax(130px, 1fr)' },
@@ -91,6 +93,7 @@ const logMenu = () => [
   { label: '🗑️ ' + t('transport.fuel.delete'), run: remove, danger: true },
 ]
 const avgDays = (v) => (v.avg_days_between === null ? '—' : t('transport.fuel.fromExpenses.days', { n: num(v.avg_days_between, 1) }))
+const litresText = (l) => (l === null || l === undefined ? '—' : `${num(l, 2)} L`)
 const daysText = (n) => (n === null || n === undefined ? '—' : t('transport.fuel.fromExpenses.days', { n }))
 onMounted(loadExpenseFuel)
 watch([vehicleId, () => range.value.from, () => range.value.to], loadExpenseFuel)
@@ -204,21 +207,25 @@ async function remove(log) {
             </div>
             <CRow class="g-2 mb-2">
               <CCol v-for="tile in [
-                { k: 'fills', v: v.fills },
-                { k: 'spent', v: money(v.total_cents) },
-                { k: 'avgDays', v: avgDays(v) },
-                { k: 'perDay', v: v.cost_per_day_cents === null ? '—' : money(v.cost_per_day_cents) },
-                { k: 'sinceLast', v: daysText(v.days_since_last) },
-              ]" :key="tile.k" xs="6" md="4" xl>
+                { k: 'fills', v: v.fills, label: t('transport.fuel.fromExpenses.fills') },
+                { k: 'spent', v: money(v.total_cents), label: t('transport.fuel.fromExpenses.spent') },
+                { k: 'litres', v: litresText(v.total_litres), label: t('transport.fuel.fromExpenses.totalLitres') },
+                { k: 'ppl', v: v.avg_price_per_litre_cents === null ? '—' : money(v.avg_price_per_litre_cents), label: t('transport.fuel.fromExpenses.avgPricePerLitre') },
+                { k: 'avgDays', v: avgDays(v), label: t('transport.fuel.fromExpenses.avgDays') },
+                { k: 'perDay', v: v.cost_per_day_cents === null ? '—' : money(v.cost_per_day_cents), label: t('transport.fuel.fromExpenses.perDay') },
+                { k: 'sinceLast', v: daysText(v.days_since_last), label: t('transport.fuel.fromExpenses.sinceLast') },
+              ]" :key="tile.k" xs="6" md="3" xl>
                 <div class="border rounded p-2 text-center h-100">
                   <div class="fw-bold">{{ tile.v }}</div>
-                  <div class="small text-body-secondary">{{ t(`transport.fuel.fromExpenses.${tile.k}`) }}</div>
+                  <div class="small text-body-secondary">{{ tile.label }}</div>
                 </div>
               </CCol>
             </CRow>
-            <XGrid :columns="expenseColumns" :rows="v.rows" row-key="expense_id" :empty="t('transport.fuel.fromExpenses.none')" :min-width="640">
+            <XGrid :columns="expenseColumns" :rows="v.rows" row-key="expense_id" :empty="t('transport.fuel.fromExpenses.none')" :min-width="860">
               <template #cell-date="{ row }"><span class="xg-name">{{ row.date }}</span></template>
               <template #cell-amount_cents="{ row }">{{ money(row.amount_cents) }}</template>
+              <template #cell-litres="{ row }">{{ litresText(row.litres) }}</template>
+              <template #cell-price_per_litre_cents="{ row }">{{ row.price_per_litre_cents === null ? '—' : money(row.price_per_litre_cents) }}</template>
               <template #cell-days_since_previous="{ row }">{{ daysText(row.days_since_previous) }}</template>
               <template #cell-source="{ }"><span class="xg-pill xg-pill--blue">{{ t('transport.fuel.fromExpenses.source') }}</span></template>
             </XGrid>

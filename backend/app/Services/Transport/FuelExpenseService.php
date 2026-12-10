@@ -53,12 +53,13 @@ class FuelExpenseService
      *
      * @throws ValidationException
      */
-    public function settle(array $data, ?int $currentCategoryId = null, ?int $currentVehicleId = null, ?int $schoolId = null): array
+    public function settle(array $data, ?int $currentCategoryId = null, ?int $currentVehicleId = null, ?int $schoolId = null, mixed $currentLitres = null): array
     {
         $categoryId = isset($data['category_id']) ? (int) $data['category_id'] : $currentCategoryId;
 
         if (! $this->isFuelCategory($categoryId)) {
             $data['vehicle_id'] = null;
+            $data['litres'] = null;
 
             return $data;
         }
@@ -79,6 +80,17 @@ class FuelExpenseService
         }
         $data['vehicle_id'] = (int) $vehicleId;
 
+        // Litres bought: required on a new fuel expense and when an expense becomes one. Fuel expenses recorded
+        // before the column existed may stay without it until somebody fills it in.
+        $becomesFuel = $currentCategoryId === null || ! $this->isFuelCategory($currentCategoryId);
+        $litres = array_key_exists('litres', $data) ? $data['litres'] : $currentLitres;
+        if ($becomesFuel && ($litres === null || $litres === '')) {
+            throw ValidationException::withMessages(['litres' => __('messages.expense_litres_required')]);
+        }
+        if (array_key_exists('litres', $data)) {
+            $data['litres'] = $data['litres'] === null || $data['litres'] === '' ? null : round((float) $data['litres'], 2);
+        }
+
         return $data;
     }
 
@@ -87,7 +99,7 @@ class FuelExpenseService
      * days passed since the fill before it. Pending and rejected expenses are not spending yet, so they are
      * left out (pending ones are only counted).
      *
-     * @return array{vehicles: list<array<string, mixed>>, unassigned: array{count: int, cost_cents: int}, pending_count: int, total: array{fills: int, cost_cents: int}}
+     * @return array{vehicles: list<array<string, mixed>>, unassigned: array{count: int, cost_cents: int}, pending_count: int, total: array{fills: int, cost_cents: int, litres: float}}
      */
     public function report(?string $from = null, ?string $to = null, ?int $vehicleId = null, ?CarbonInterface $today = null): array
     {
@@ -100,7 +112,7 @@ class FuelExpenseService
             ->when($to, fn ($w) => $w->whereDate('expense_date', '<=', $to));
 
         if ($categoryIds === []) {
-            return ['vehicles' => [], 'unassigned' => ['count' => 0, 'cost_cents' => 0], 'pending_count' => 0, 'total' => ['fills' => 0, 'cost_cents' => 0]];
+            return ['vehicles' => [], 'unassigned' => ['count' => 0, 'cost_cents' => 0], 'pending_count' => 0, 'total' => ['fills' => 0, 'cost_cents' => 0, 'litres' => 0]];
         }
 
         // The whole history of each vehicle is read so the first fill of the period still knows how long the
@@ -123,7 +135,11 @@ class FuelExpenseService
             'vehicles' => $perVehicle->all(),
             'unassigned' => ['count' => (clone $unassigned)->count(), 'cost_cents' => (int) (clone $unassigned)->sum('amount_cents')],
             'pending_count' => $inRange($fuel()->where('status', 'pending'))->count(),
-            'total' => ['fills' => (int) $perVehicle->sum('fills'), 'cost_cents' => (int) $perVehicle->sum('total_cents')],
+            'total' => [
+                'fills' => (int) $perVehicle->sum('fills'),
+                'cost_cents' => (int) $perVehicle->sum('total_cents'),
+                'litres' => round((float) $perVehicle->sum(fn ($v) => $v['total_litres'] ?? 0), 2),
+            ],
         ];
     }
 
@@ -142,6 +158,10 @@ class FuelExpenseService
                 'expense_id' => $e->id,
                 'date' => $e->expense_date->toDateString(),
                 'amount_cents' => (int) $e->getRawOriginal('amount_cents'),
+                'litres' => $e->litres !== null ? (float) $e->litres : null,
+                'price_per_litre_cents' => $e->litres !== null && (float) $e->litres > 0
+                    ? (int) round(((int) $e->getRawOriginal('amount_cents')) / (float) $e->litres)
+                    : null,
                 'days_since_previous' => $days,
                 'description' => $e->description,
                 'recorded_by' => $e->recorder?->name,
@@ -150,6 +170,9 @@ class FuelExpenseService
         })->filter(fn (array $r) => (! $from || $r['date'] >= $from) && (! $to || $r['date'] <= $to))->values();
 
         $total = (int) $rows->sum('amount_cents');
+        // Litres and the average price per litre come only from fills whose litres are known.
+        $withLitres = $rows->filter(fn (array $r) => $r['litres'] !== null && $r['litres'] > 0);
+        $litres = round((float) $withLitres->sum('litres'), 2);
         $gaps = $rows->pluck('days_since_previous')->filter(fn ($d) => $d !== null);
         $first = $rows->first();
         $last = $rows->last();
@@ -163,6 +186,9 @@ class FuelExpenseService
             'vehicle_name' => trim(($vehicle?->make ?? '').' '.($vehicle?->model ?? '')),
             'fills' => $rows->count(),
             'total_cents' => $total,
+            'total_litres' => $withLitres->isNotEmpty() ? $litres : null,
+            'fills_with_litres' => $withLitres->count(),
+            'avg_price_per_litre_cents' => $litres > 0 ? (int) round($withLitres->sum('amount_cents') / $litres) : null,
             'first_date' => $first['date'] ?? null,
             'last_date' => $last['date'] ?? null,
             'avg_days_between' => $gaps->isNotEmpty() ? round($gaps->avg(), 1) : null,

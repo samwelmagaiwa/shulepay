@@ -18,7 +18,7 @@ export default {
   search: 'Search description, vendor, receipt…',
   allModes: 'Paid and credit',
   mode: { paid: 'Paid', credit: 'On credit' },
-  col: { vehicle: 'Vehicle', receipt: 'Receipt', mode: 'Payment', recordedBy: 'Recorded by' },
+  col: { vehicle: 'Vehicle', litres: 'Litres', receipt: 'Receipt', mode: 'Payment', recordedBy: 'Recorded by' },
   hint: 'Click a row to select · double-click to open · right-click for actions',
   reject: 'Reject',
   rejectTitle: 'Reject this expense',
@@ -55,6 +55,12 @@ export default {
     none: 'No vehicle is registered yet.',
     chooseSchool: 'Choose a school (top right) first, so only the vehicles of that school are listed.',
     register: 'Register vehicles under Transport',
+  },
+  litres: {
+    label: 'Litres bought',
+    placeholder: 'e.g. 48.76',
+    required: 'Enter how many litres of fuel were bought.',
+    perLitre: 'Price per litre: {price}',
   },
   guide: {
     pendingTitle: '{count} expense(s) are waiting for approval',

@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 class ExpenseChangeRequestController extends Controller
 {
     /** Only these columns may ever be written by an approved request. */
-    private const APPLICABLE = ['category_id', 'amount_cents', 'description', 'vendor', 'receipt_reference', 'expense_date', 'notes', 'vehicle_id'];
+    private const APPLICABLE = ['category_id', 'amount_cents', 'description', 'vendor', 'receipt_reference', 'expense_date', 'notes', 'vehicle_id', 'litres'];
 
     /** The owner sees every request; an accountant sees their own. */
     public function index(Request $request): JsonResponse

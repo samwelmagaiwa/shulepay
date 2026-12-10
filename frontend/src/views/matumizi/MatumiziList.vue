@@ -145,6 +145,7 @@
             <div class="ex-cell">{{ t('expenses.vendor') }}</div>
             <div class="ex-cell">{{ t('expenses.category') }}</div>
             <div class="ex-cell">{{ t('expensex.col.vehicle') }}</div>
+            <div class="ex-cell ex-num">{{ t('expensex.col.litres') }}</div>
             <div class="ex-cell">{{ t('expensex.col.mode') }}</div>
             <div class="ex-cell ex-num">{{ t('common.amount') }}</div>
             <div class="ex-cell">{{ t('common.status') }}</div>
@@ -168,6 +169,7 @@
             <div class="ex-cell">{{ e.vendor || '—' }}</div>
             <div class="ex-cell">{{ e.category_name || '—' }}</div>
             <div class="ex-cell ex-mono">{{ e.vehicle_plate || '—' }}</div>
+            <div class="ex-cell ex-num">{{ formatLitres(e.litres) }}</div>
             <div class="ex-cell">
               <span class="ex-mode" :class="e.payment_mode === 'credit' ? 'ex-mode--credit' : 'ex-mode--paid'">
                 {{ e.payment_mode === 'credit' ? t('expensex.mode.credit') : t('expensex.mode.paid') }}
@@ -238,6 +240,12 @@
             <div class="text-muted small fw-semibold mb-1">{{ t('expensex.vehicle.label') }}</div>
             <div>🚌 {{ viewTarget.vehicle_plate }}</div>
           </CCol>
+          <CCol v-if="viewTarget.litres" xs="12" sm="6">
+            <div class="text-muted small fw-semibold mb-1">{{ t('expensex.litres.label') }}</div>
+            <div>⛽ {{ formatLitres(viewTarget.litres) }}
+              <span class="text-muted small ms-1">· {{ t('expensex.litres.perLitre', { price: formatTZS(Math.round(viewTarget.amount_cents / viewTarget.litres)) }) }}</span>
+            </div>
+          </CCol>
           <CCol v-if="viewTarget.bill_number" xs="12" sm="6">
             <div class="text-muted small fw-semibold mb-1">{{ t('expensex.bill') }}</div>
             <div>{{ viewTarget.bill_number }} <span v-if="viewTarget.bill_status" class="text-muted small">· {{ viewTarget.bill_status }}</span></div>
@@ -284,7 +292,7 @@
             </CFormSelect>
           </CCol>
           <!-- A fuel expense says which vehicle took the fuel: the Fuel tab of Transport reads it from here. -->
-          <CCol v-if="isFuelCategory" xs="12">
+          <CCol v-if="isFuelCategory" xs="12" sm="6">
             <label class="form-label fw-semibold">{{ t('expensex.vehicle.label') }} <span class="text-danger">*</span></label>
             <CFormSelect v-model="addForm.vehicle_id" :invalid="vehicleMissing">
               <option value="">— {{ t('expensex.vehicle.select') }} —</option>
@@ -295,6 +303,16 @@
             <div v-else-if="!vehicles.length" class="small text-warning mt-1">
               {{ t('expensex.vehicle.none') }} <router-link to="/usafiri">{{ t('expensex.vehicle.register') }}</router-link>
             </div>
+          </CCol>
+          <!-- Litres bought go in their own column (not the description), so the Fuel tab can show litres and price per litre. -->
+          <CCol v-if="isFuelCategory" xs="12" sm="6">
+            <label class="form-label fw-semibold">{{ t('expensex.litres.label') }} <span v-if="!editingId" class="text-danger">*</span></label>
+            <CInputGroup>
+              <CFormInput v-model="addForm.litres" type="number" inputmode="decimal" min="0.01" step="0.01" :invalid="litresMissing" :placeholder="t('expensex.litres.placeholder')" />
+              <CInputGroupText>L</CInputGroupText>
+            </CInputGroup>
+            <div v-if="litresMissing" class="invalid-feedback d-block">{{ t('expensex.litres.required') }}</div>
+            <div v-else-if="pricePerLitre" class="small text-muted mt-1">{{ t('expensex.litres.perLitre', { price: pricePerLitre }) }}</div>
           </CCol>
           <CCol xs="12" sm="6">
             <label class="form-label fw-semibold">{{ t('expenses.amount') }} <span class="text-danger">*</span></label>
@@ -474,7 +492,7 @@ const saving = ref(false)
 const addError = ref('')
 const editingId = ref(null)
 const today = new Date().toISOString().slice(0, 10)
-const blankForm = () => ({ description: '', category_id: '', amount: '', vendor_name: '', supplier_id: '', expense_date: today, receipt_reference: '', notes: '', reason: '', vehicle_id: '' })
+const blankForm = () => ({ description: '', category_id: '', amount: '', vendor_name: '', supplier_id: '', expense_date: today, receipt_reference: '', notes: '', reason: '', vehicle_id: '', litres: '' })
 const addForm = ref(blankForm())
 
 // ── fuel expenses: the vehicle that took the fuel (same name rule as the server: Fuel, Fuels, Mafuta) ──
@@ -491,6 +509,16 @@ async function loadVehicles() {
   try { vehicles.value = (await api.get('/transport/vehicles', { params })).data || [] } catch { vehicles.value = [] }
 }
 watch(() => addForm.value.vehicle_id, (v) => { if (v) vehicleMissing.value = false })
+const litresMissing = ref(false)
+watch(() => addForm.value.litres, (v) => { if (Number(v) > 0) litresMissing.value = false })
+const litresValue = computed(() => {
+  const n = Number(addForm.value.litres)
+  return addForm.value.litres === '' || addForm.value.litres === null || !(n > 0) ? null : Math.round(n * 100) / 100
+})
+const pricePerLitre = computed(() => (litresValue.value && addForm.value.amount > 0 ? formatTZS(Math.round((addForm.value.amount * 100) / litresValue.value)) : ''))
+function formatLitres(l) {
+  return l === null || l === undefined || l === '' ? '—' : `${Number(l).toLocaleString('en-US', { maximumFractionDigits: 2 })} L`
+}
 
 // The field shows a grouped figure (500,000) while the form keeps a plain number; separators are stripped on the way in.
 const amountDisplay = computed({
@@ -523,6 +551,7 @@ function openEditModal(e) {
     receipt_reference: e.receipt_reference || '',
     notes: e.notes || '',
     vehicle_id: e.vehicle_id || '',
+    litres: e.litres ?? '',
   }
   addError.value = ''
   loadVehicles()
@@ -534,6 +563,8 @@ async function submitExpense() {
   if (!addForm.value.amount || addForm.value.amount <= 0) { addError.value = t('expenses.errorAmount'); return }
   if (!addForm.value.category_id) { addError.value = t('expenses.errorCategory'); return }
   if (isFuelCategory.value && !addForm.value.vehicle_id) { vehicleMissing.value = true; addError.value = t('expensex.vehicle.required'); return }
+  // Required on a new fuel expense; older ones recorded before the column existed may still be saved without it.
+  if (isFuelCategory.value && !editingId.value && !litresValue.value) { litresMissing.value = true; addError.value = t('expensex.litres.required'); return }
   saving.value = true
   if (needsRequest.value && (addForm.value.reason || '').trim().length < 5) { addError.value = t('expensex.cr.reasonShort'); saving.value = false; return }
   const payload = {
@@ -547,6 +578,7 @@ async function submitExpense() {
     receipt_reference: addForm.value.receipt_reference || null,
     notes: addForm.value.notes || null,
     vehicle_id: isFuelCategory.value ? addForm.value.vehicle_id : null,
+    litres: isFuelCategory.value ? litresValue.value : null,
   }
   try {
     const saved = editingId.value ? await store.updateExpense(editingId.value, payload) : await store.createExpense(payload)
@@ -638,13 +670,14 @@ const printColumns = computed(() => [
   { label: t('expenses.vendor'), value: r => r.vendor },
   { label: t('expenses.category'), value: r => r.category_name },
   { label: t('expensex.col.vehicle'), value: r => r.vehicle_plate },
+  { label: t('expensex.col.litres'), value: r => (r.litres ? formatLitres(r.litres) : ''), align: 'end' },
   { label: t('expensex.col.mode'), value: r => (r.payment_mode === 'credit' ? t('expensex.mode.credit') : t('expensex.mode.paid')) },
   { label: t('common.status'), value: r => statusLabel(r.status) },
   { label: t('common.amount'), value: r => formatTZS(r.amount_cents), align: 'end' },
 ])
 const printFooter = computed(() => {
   const cents = printRows.value.filter(r => r.status === 'approved').reduce((s, r) => s + (r.amount_cents || 0), 0)
-  return printRows.value.length ? [[t('expensex.cards.spent'), '', '', '', '', '', '', '', formatTZS(cents)]] : []
+  return printRows.value.length ? [[t('expensex.cards.spent'), '', '', '', '', '', '', '', '', formatTZS(cents)]] : []
 })
 const printLines = computed(() => {
   const f = filters.value
@@ -746,7 +779,7 @@ onBeforeUnmount(() => {
 /* ── Grid ── */
 .ex-grid-wrap { border: 1px solid #c8d3e0; border-radius: 0 0 4px 4px; background: #fff; font-size: 13px; }
 .ex-scroll { overflow-x: auto; }
-.ex-grid { display: flex; flex-direction: column; min-width: 1080px; }
+.ex-grid { display: flex; flex-direction: column; min-width: 1160px; }
 .ex-head, .ex-row {
   display: grid;
   grid-template-columns:
@@ -755,6 +788,7 @@ onBeforeUnmount(() => {
     minmax(110px, 1.3fr)  /* Vendor */
     minmax(100px, 1.1fr)  /* Category */
     minmax(104px, 1fr)    /* Vehicle (plate) */
+    minmax(78px, .7fr)    /* Litres */
     minmax(84px, .8fr)    /* Payment */
     minmax(110px, 1.1fr)  /* Amount */
     minmax(92px, .9fr)    /* Status */

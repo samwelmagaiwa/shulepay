@@ -18,7 +18,7 @@ export default {
   search: 'Tafuta maelezo, muuzaji, risiti…',
   allModes: 'Yaliyolipwa na mkopo',
   mode: { paid: 'Yamelipwa', credit: 'Mkopo' },
-  col: { vehicle: 'Gari', receipt: 'Risiti', mode: 'Malipo', recordedBy: 'Aliyeandika' },
+  col: { vehicle: 'Gari', litres: 'Lita', receipt: 'Risiti', mode: 'Malipo', recordedBy: 'Aliyeandika' },
   hint: 'Bofya safu kuichagua · bofya mara mbili kufungua · bofya kulia kwa vitendo',
   reject: 'Kataa',
   rejectTitle: 'Kataa matumizi haya',
@@ -55,6 +55,12 @@ export default {
     none: 'Hakuna gari lililosajiliwa bado.',
     chooseSchool: 'Chagua shule (juu kulia) kwanza, ili magari ya shule hiyo tu yaonekane.',
     register: 'Sajili magari kwenye Usafiri',
+  },
+  litres: {
+    label: 'Lita zilizonunuliwa',
+    placeholder: 'mf. 48.76',
+    required: 'Andika lita ngapi za mafuta zilizonunuliwa.',
+    perLitre: 'Bei kwa lita: {price}',
   },
   guide: {
     pendingTitle: 'Matumizi {count} yanasubiri idhini',

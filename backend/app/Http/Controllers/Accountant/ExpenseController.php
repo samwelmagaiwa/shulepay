@@ -87,6 +87,7 @@ class ExpenseController extends Controller
             'expense_date' => 'required|date|before_or_equal:today',
             'notes' => 'nullable|string',
             'vehicle_id' => 'nullable|integer',
+            'litres' => 'nullable|numeric|min:0.01|max:99999',
         ], ['expense_date.before_or_equal' => __('messages.expense_date_future')]);
 
         $data = $this->fuel->settle($data);
@@ -137,9 +138,10 @@ class ExpenseController extends Controller
             'expense_date' => 'sometimes|required|date|before_or_equal:today',
             'notes' => 'nullable|string',
             'vehicle_id' => 'nullable|integer',
+            'litres' => 'nullable|numeric|min:0.01|max:99999',
         ], ['expense_date.before_or_equal' => __('messages.expense_date_future')]);
 
-        $data = $this->fuel->settle($data, $expense->category_id, $expense->vehicle_id, $expense->school_id);
+        $data = $this->fuel->settle($data, $expense->category_id, $expense->vehicle_id, $expense->school_id, $expense->litres);
 
         if ($link = SupplierSetup::linkFrom($request)) {
             $data['supplier_id'] = $link['id'];
@@ -159,7 +161,7 @@ class ExpenseController extends Controller
         return Rule::exists('expense_categories', 'id')->where('school_id', Tenant::school()?->id);
     }
 
-    private const CHANGEABLE = ['category_id', 'amount_cents', 'description', 'vendor', 'receipt_reference', 'expense_date', 'notes', 'vehicle_id'];
+    private const CHANGEABLE = ['category_id', 'amount_cents', 'description', 'vendor', 'receipt_reference', 'expense_date', 'notes', 'vehicle_id', 'litres'];
 
     /** The accountant's edit of an approved expense: stored as a request, the expense itself is untouched. */
     private function requestChange(Request $request, Expense $expense): JsonResponse
@@ -173,6 +175,7 @@ class ExpenseController extends Controller
             'expense_date' => 'sometimes|required|date|before_or_equal:today',
             'notes' => 'nullable|string',
             'vehicle_id' => 'nullable|integer',
+            'litres' => 'nullable|numeric|min:0.01|max:99999',
             'reason' => 'required|string|min:5|max:500',
         ], [
             'reason.required' => __('messages.expense_change_reason'),
@@ -180,7 +183,7 @@ class ExpenseController extends Controller
             'expense_date.before_or_equal' => __('messages.expense_date_future'),
         ]);
 
-        $data = $this->fuel->settle($data, $expense->category_id, $expense->vehicle_id, $expense->school_id);
+        $data = $this->fuel->settle($data, $expense->category_id, $expense->vehicle_id, $expense->school_id, $expense->litres);
 
         if (ExpenseChangeRequest::where('expense_id', $expense->id)->where('status', 'pending')->exists()) {
             return response()->json(['message' => __('messages.expense_change_already_pending')], 422);
@@ -191,7 +194,10 @@ class ExpenseController extends Controller
         $current['amount_cents'] = $expense->amount_cents->cents();
         $changes = [];
         foreach (array_intersect_key($data, array_flip(self::CHANGEABLE)) as $k => $v) {
-            if ((string) ($current[$k] ?? '') !== (string) ($v ?? '')) {
+            $same = $k === 'litres'
+                ? ($current[$k] === null ? $v === null : $v !== null && abs((float) $current[$k] - (float) $v) < 0.005)
+                : (string) ($current[$k] ?? '') === (string) ($v ?? '');
+            if (! $same) {
                 $changes[$k] = $v;
             }
         }
