@@ -307,4 +307,34 @@ class FuelExpenseTest extends TestCase
         $this->assertNull($noVehicle->fresh()->litres);
         $this->assertSame('48.76 litre', $litre->fresh()->description);   // descriptions untouched
     }
+
+    public function test_plain_numbers_and_litres_inside_sentences_are_copied_when_the_price_fits(): void
+    {
+        $make = fn (string $desc, int $cents, ?int $category = null) => Expense::create([
+            'school_id' => $this->school->id, 'category_id' => $category ?? $this->fuel->id, 'amount_cents' => $cents, 'description' => $desc,
+            'expense_date' => '2026-04-22', 'status' => 'approved', 'vehicle_id' => $this->bus->id, 'recorded_by' => $this->owner->id,
+        ]);
+        $bare = $make('75', 30_199_300);                    // TZS 301,993 → 4,027 a litre
+        $small = $make('0.65', 200_000);                    // TZS 2,000 → 3,077 a litre
+        $sentence = $make('Diesel 40 litres for trip', 16_000_000);
+        $noUnit = $make('Mafuta 30', 12_000_000);
+        $trip = $make('Trip 2', 16_000_000);                // 80,000 a litre: not litres
+        $twoNumbers = $make('2 trips 40', 16_000_000);       // which one? left alone
+        $kept = $make('50', 20_000_000);
+        $kept->update(['litres' => 49]);                     // already set: untouched
+        $other = Expense::create(['school_id' => $this->school->id, 'category_id' => $this->other->id, 'amount_cents' => 4_000_000, 'description' => '10',
+            'expense_date' => '2026-04-22', 'status' => 'approved', 'recorded_by' => $this->owner->id]);
+
+        (require database_path('migrations/2026_12_10_110000_expenses_litres_from_plain_numbers.php'))->up();
+
+        $this->assertEquals(75.0, $bare->fresh()->litres);
+        $this->assertEquals(0.65, $small->fresh()->litres);
+        $this->assertEquals(40.0, $sentence->fresh()->litres);
+        $this->assertEquals(30.0, $noUnit->fresh()->litres);
+        $this->assertNull($trip->fresh()->litres);
+        $this->assertNull($twoNumbers->fresh()->litres);
+        $this->assertEquals(49.0, $kept->fresh()->litres);
+        $this->assertNull($other->fresh()->litres);
+        $this->assertSame('75', $bare->fresh()->description);
+    }
 }
