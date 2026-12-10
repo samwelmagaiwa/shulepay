@@ -9,6 +9,13 @@ class BeemGateway implements SmsGatewayInterface
 {
     public function send(string $to, string $message): bool
     {
+        // Same switch as the Kilakona gateway: while SMS is off nothing leaves the server.
+        if (! config('sms.enabled')) {
+            Log::info("[SMS-disabled] To:{$to} — {$message}");
+
+            return true;
+        }
+
         $apiKey = config('sms.beem.api_key');
         $secretKey = config('sms.beem.secret_key');
         $sender = config('sms.beem.sender_name');

@@ -58,7 +58,7 @@ class PaymentProcessor
             AuditLog::record('payment_recorded', $payment, [], $payment->toArray());
 
             return $payment;
-        });
+        }, 3);   // MySQL may still pick a deadlock victim (e.g. two payments creating a new year's counter): retry it
 
         $payment->load(['receipt', 'invoice.student']);
         try {

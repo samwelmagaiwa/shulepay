@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicYear;
+use App\Models\Guardian;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Receipt;
@@ -15,6 +16,7 @@ use App\Services\Payments\ReceiptService;
 use App\Services\Sms\SmsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -165,5 +167,63 @@ class PaymentSafetyTest extends TestCase
 
         $this->assertSame(1, Payment::count());
         $this->assertSame('partial', $this->invoice->fresh()->status->value);
+    }
+
+    // ── nothing leaves the server while SMS is off ─────────────
+
+    private function withGuardian(): void
+    {
+        $g = Guardian::create(['first_name' => 'Neema', 'last_name' => 'Hassan', 'phone' => '0712000000']);
+        $g->students()->attach($this->student->id, ['relation' => 'mother', 'is_primary' => true]);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function drivers(): array
+    {
+        return ['kilakona' => ['kilakona'], 'beem' => ['beem']];
+    }
+
+    /** @dataProvider drivers */
+    public function test_a_payment_sends_nothing_out_while_sms_is_off_even_with_keys_set(string $driver): void
+    {
+        Http::preventStrayRequests();
+        Http::fake();
+        config(['sms.driver' => $driver, 'sms.enabled' => false,
+            'sms.kilakona.api_key' => 'k', 'sms.kilakona.secret_key' => 's',
+            'sms.beem.api_key' => 'k', 'sms.beem.secret_key' => 's']);
+        $this->withGuardian();
+
+        $this->pay(50000)->assertCreated();
+
+        Http::assertNothingSent();
+        $this->assertSame(1, Payment::count());
+    }
+
+    /** @dataProvider drivers */
+    public function test_a_payment_sends_nothing_out_without_keys_even_when_sms_is_on(string $driver): void
+    {
+        Http::preventStrayRequests();
+        Http::fake();
+        config(['sms.driver' => $driver, 'sms.enabled' => true,
+            'sms.kilakona.api_key' => '', 'sms.kilakona.secret_key' => '',
+            'sms.beem.api_key' => '', 'sms.beem.secret_key' => '']);
+        $this->withGuardian();
+
+        $this->pay(50000)->assertCreated();
+
+        Http::assertNothingSent();
+    }
+
+    /** The control for the two tests above: switched on with keys, the receipt SMS does reach the gateway. */
+    public function test_with_sms_on_and_keys_set_the_receipt_sms_reaches_the_gateway(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['*' => Http::response(['status' => 'success'], 200)]);
+        config(['sms.driver' => 'kilakona', 'sms.enabled' => true, 'sms.kilakona.api_key' => 'k', 'sms.kilakona.secret_key' => 's']);
+        $this->withGuardian();
+
+        $this->pay(50000)->assertCreated();
+
+        Http::assertSentCount(1);
     }
 }

@@ -27,6 +27,10 @@ services:
       QUEUE_CONNECTION: database
       CACHE_STORE: database
       SMS_DRIVER: kilakona
+      # Off until switched on in /www/shulepay/.env (SMS_ENABLED=true): receipts, alerts, reminders, blasts.
+      SMS_ENABLED: ${SMS_ENABLED:-false}
+      # One-time sign-in codes (activation, two-factor); they go out whenever SMS keys are set, even while SMS_ENABLED is off.
+      SMS_CODES_ENABLED: ${SMS_CODES_ENABLED:-true}
       SMS_API_KEY: ${SMS_API_KEY}
       SMS_SECRET_KEY: ${SMS_SECRET_KEY}
       SMS_SENDER_ID: ${SMS_SENDER_ID:-ShulePay}

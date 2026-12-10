@@ -33,10 +33,15 @@ class ReceiptService
         $name = "receipt:{$year}";
         $now = now();
 
-        // Create the counter once; a concurrent creator simply finds it there.
-        DB::table('number_sequences')->insertOrIgnore(['name' => $name, 'last_value' => 0, 'created_at' => $now, 'updated_at' => $now]);
-
-        $counter = (int) DB::table('number_sequences')->where('name', $name)->lockForUpdate()->value('last_value');
+        // Lock the counter straight away. It is created only the first time a year is used: creating it on every
+        // call (insert-or-ignore) would take a shared lock first, and two payments each holding that shared lock
+        // while waiting for the exclusive one deadlock in MySQL.
+        $counter = DB::table('number_sequences')->where('name', $name)->lockForUpdate()->value('last_value');
+        if ($counter === null) {
+            DB::table('number_sequences')->insertOrIgnore(['name' => $name, 'last_value' => 0, 'created_at' => $now, 'updated_at' => $now]);
+            $counter = DB::table('number_sequences')->where('name', $name)->lockForUpdate()->value('last_value');
+        }
+        $counter = (int) $counter;
 
         $highest = Receipt::where('receipt_number', 'like', "RCP-{$year}-%")->max('receipt_number');
         $onFile = $highest ? (int) substr($highest, strlen("RCP-{$year}-")) : 0;
