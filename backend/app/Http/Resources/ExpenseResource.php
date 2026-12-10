@@ -27,6 +27,7 @@ class ExpenseResource extends JsonResource
             'vehicle_id' => $this->vehicle_id,
             'litres' => $this->litres !== null ? (float) $this->litres : null,
             'vehicle_plate' => $this->whenLoaded('vehicle', fn () => $this->vehicle?->plate_number),
+            'vehicle_name' => $this->whenLoaded('vehicle', fn () => trim(($this->vehicle?->make ?? '').' '.($this->vehicle?->model ?? '')) ?: null),
             'payment_mode' => $this->payment_mode,
             'is_credit' => $this->payment_mode === 'credit',
             'receipt_reference' => $this->receipt_reference,

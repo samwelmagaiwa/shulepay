@@ -202,69 +202,98 @@
 
     <!-- View -->
     <CModal :visible="showViewModal" size="lg" class="modal-fullscreen-sm-down" @close="showViewModal = false">
-      <CModalHeader><CModalTitle>📋 {{ t('expenses.viewTitle') }}</CModalTitle></CModalHeader>
-      <CModalBody v-if="viewTarget" class="p-3">
-        <CRow class="g-3">
-          <CCol xs="12" sm="6">
-            <div class="text-muted small fw-semibold mb-1">{{ t('expenses.description') }}</div>
-            <div class="fw-bold">{{ viewTarget.description }}</div>
-          </CCol>
-          <CCol xs="12" sm="6">
-            <div class="text-muted small fw-semibold mb-1">{{ t('expenses.category') }}</div>
-            <CBadge color="info" shape="rounded-pill">{{ viewTarget.category_name || '—' }}</CBadge>
-          </CCol>
-          <CCol xs="12" sm="6">
-            <div class="text-muted small fw-semibold mb-1">{{ t('common.amount') }}</div>
-            <div class="fw-bold fs-5 text-primary">{{ formatTZS(viewTarget.amount_cents) }}</div>
-          </CCol>
-          <CCol xs="12" sm="6">
-            <div class="text-muted small fw-semibold mb-1">{{ t('common.status') }}</div>
-            <CBadge :color="statusColor(viewTarget.status)" shape="rounded-pill">{{ statusLabel(viewTarget.status) }}</CBadge>
-            <span class="ms-2 ex-mode" :class="viewTarget.payment_mode === 'credit' ? 'ex-mode--credit' : 'ex-mode--paid'">
-              {{ viewTarget.payment_mode === 'credit' ? t('expensex.mode.credit') : t('expensex.mode.paid') }}
-            </span>
-          </CCol>
-          <CCol xs="12" sm="6">
-            <div class="text-muted small fw-semibold mb-1">{{ t('common.date') }}</div>
-            <div>{{ viewTarget.expense_date?.slice(0, 10) || '—' }}</div>
-          </CCol>
-          <CCol xs="12" sm="6">
-            <div class="text-muted small fw-semibold mb-1">{{ t('expensex.receipt') }}</div>
-            <div>{{ viewTarget.receipt_reference || '—' }}</div>
-          </CCol>
-          <CCol xs="12" sm="6">
-            <div class="text-muted small fw-semibold mb-1">{{ t('expenses.vendorName') }}</div>
-            <div>{{ viewTarget.vendor || '—' }}<span v-if="viewTarget.supplier_code" class="text-muted small"> ({{ viewTarget.supplier_code }})</span></div>
-          </CCol>
-          <CCol v-if="viewTarget.vehicle_plate" xs="12" sm="6">
-            <div class="text-muted small fw-semibold mb-1">{{ t('expensex.vehicle.label') }}</div>
-            <div>🚌 {{ viewTarget.vehicle_plate }}</div>
-          </CCol>
-          <CCol v-if="viewTarget.litres" xs="12" sm="6">
-            <div class="text-muted small fw-semibold mb-1">{{ t('expensex.litres.label') }}</div>
-            <div>⛽ {{ formatLitres(viewTarget.litres) }}
-              <span class="text-muted small ms-1">· {{ t('expensex.litres.perLitre', { price: formatTZS(Math.round(viewTarget.amount_cents / viewTarget.litres)) }) }}</span>
+      <CModalHeader class="border-0 pb-0"><CModalTitle class="fs-6 text-muted">📋 {{ t('expenses.viewTitle') }}</CModalTitle></CModalHeader>
+      <CModalBody v-if="viewTarget" class="pt-2">
+        <!-- Hero: what, how much, where it stands -->
+        <div class="xd-hero" :class="`xd-hero--${viewTarget.status}`">
+          <div class="xd-hero-main">
+            <div class="xd-chips">
+              <span class="xd-chip">#{{ viewTarget.id }}</span>
+              <span class="xd-chip">{{ viewTarget.category_name || '—' }}</span>
+              <span class="xd-chip">📅 {{ formatDay(viewTarget.expense_date) }}</span>
+            </div>
+            <div class="xd-desc">{{ viewTarget.description }}</div>
+            <div v-if="viewTarget.school_name" class="xd-school">🏫 {{ viewTarget.school_name }}</div>
+          </div>
+          <div class="xd-hero-side">
+            <div class="xd-amount">{{ formatTZS(viewTarget.amount_cents) }}</div>
+            <div class="d-flex gap-1 justify-content-end flex-wrap">
+              <span class="xd-status">{{ statusLabel(viewTarget.status) }}</span>
+              <span class="xd-status xd-status--light">{{ viewTarget.payment_mode === 'credit' ? t('expensex.mode.credit') : t('expensex.mode.paid') }}</span>
+            </div>
+          </div>
+        </div>
+
+        <CRow class="g-3 mt-1">
+          <!-- Payment -->
+          <CCol xs="12" :md="viewTarget.vehicle_id ? 6 : 12">
+            <div class="xd-card h-100">
+              <div class="xd-card-title">💳 {{ t('expensex.detail.payment') }}</div>
+              <dl class="xd-list">
+                <dt>{{ t('common.amount') }}</dt><dd class="fw-bold">{{ formatTZS(viewTarget.amount_cents) }}</dd>
+                <dt>{{ t('expensex.col.mode') }}</dt>
+                <dd>{{ viewTarget.payment_mode === 'credit' ? t('expensex.detail.onCredit') : t('expensex.detail.paidCash') }}</dd>
+                <dt>{{ t('expenses.vendorName') }}</dt>
+                <dd>
+                  <template v-if="viewTarget.vendor">{{ viewTarget.vendor }}<span v-if="viewTarget.supplier_code" class="text-muted small"> · {{ viewTarget.supplier_code }}</span></template>
+                  <span v-else class="text-muted">{{ t('expensex.detail.noVendor') }}</span>
+                </dd>
+                <dt>{{ t('expensex.receipt') }}</dt>
+                <dd><span v-if="viewTarget.receipt_reference" class="ex-mono">{{ viewTarget.receipt_reference }}</span><span v-else class="text-muted">{{ t('expensex.detail.noReceipt') }}</span></dd>
+                <template v-if="viewTarget.bill_number">
+                  <dt>{{ t('expensex.bill') }}</dt>
+                  <dd>{{ viewTarget.bill_number }}<span v-if="viewTarget.bill_status" class="text-muted small"> · {{ viewTarget.bill_status }}</span></dd>
+                </template>
+              </dl>
             </div>
           </CCol>
-          <CCol v-if="viewTarget.bill_number" xs="12" sm="6">
-            <div class="text-muted small fw-semibold mb-1">{{ t('expensex.bill') }}</div>
-            <div>{{ viewTarget.bill_number }} <span v-if="viewTarget.bill_status" class="text-muted small">· {{ viewTarget.bill_status }}</span></div>
+
+          <!-- Fuel -->
+          <CCol v-if="viewTarget.vehicle_id" xs="12" md="6">
+            <div class="xd-card xd-card--fuel h-100">
+              <div class="xd-card-title">⛽ {{ t('expensex.detail.fuel') }}</div>
+              <div class="xd-plate">🚌 {{ viewTarget.vehicle_plate || '—' }}<span v-if="viewTarget.vehicle_name" class="xd-plate-name">{{ viewTarget.vehicle_name }}</span></div>
+              <div v-if="viewTarget.litres" class="xd-fuel-stats">
+                <div><div class="xd-stat">{{ formatLitres(viewTarget.litres) }}</div><div class="xd-stat-label">{{ t('expensex.detail.litres') }}</div></div>
+                <div><div class="xd-stat">{{ formatTZS(Math.round(viewTarget.amount_cents / viewTarget.litres)) }}</div><div class="xd-stat-label">{{ t('expensex.detail.pricePerLitre') }}</div></div>
+              </div>
+              <div v-else class="small text-warning mt-2">{{ t('expensex.detail.noLitres') }}</div>
+            </div>
           </CCol>
-          <CCol xs="12" sm="6">
-            <div class="text-muted small fw-semibold mb-1">{{ t('expensex.recordedBy') }}</div>
-            <div>{{ viewTarget.recorder_name || '—' }}</div>
+
+          <!-- Approval trail -->
+          <CCol xs="12">
+            <div class="xd-card">
+              <div class="xd-card-title">🧾 {{ t('expensex.detail.trail') }}</div>
+              <ul class="xd-trail">
+                <li class="xd-step xd-step--done">
+                  <div class="fw-semibold">{{ t('expensex.detail.recorded') }}</div>
+                  <div class="small text-muted">{{ t('expensex.detail.by', { name: viewTarget.recorder_name || '—' }) }} · {{ formatStamp(viewTarget.created_at) }}</div>
+                </li>
+                <li v-if="viewTarget.status === 'approved'" class="xd-step xd-step--done">
+                  <div class="fw-semibold">{{ t('expensex.detail.approved') }}</div>
+                  <div class="small text-muted">{{ t('expensex.detail.by', { name: viewTarget.approver_name || '—' }) }} · {{ formatStamp(viewTarget.approved_at) }}</div>
+                </li>
+                <li v-else-if="viewTarget.status === 'rejected'" class="xd-step xd-step--rejected">
+                  <div class="fw-semibold">{{ t('expensex.detail.rejected') }}</div>
+                  <div class="small text-muted">{{ t('expensex.detail.by', { name: viewTarget.approver_name || '—' }) }} · {{ formatStamp(viewTarget.approved_at) }}</div>
+                  <div v-if="viewTarget.rejection_reason" class="p-2 rounded ex-reason mt-1 small">{{ viewTarget.rejection_reason }}</div>
+                </li>
+                <li v-else class="xd-step xd-step--waiting">
+                  <div class="fw-semibold">{{ t('expensex.detail.waiting') }}</div>
+                </li>
+                <li v-if="viewTarget.updated_at && viewTarget.updated_at !== viewTarget.created_at" class="xd-step">
+                  <div class="small text-muted">{{ t('expensex.detail.updated') }} · {{ formatStamp(viewTarget.updated_at) }}</div>
+                </li>
+              </ul>
+            </div>
           </CCol>
-          <CCol v-if="viewTarget.approver_name" xs="12" sm="6">
-            <div class="text-muted small fw-semibold mb-1">{{ t('expensex.decidedBy') }}</div>
-            <div>{{ viewTarget.approver_name }} <span class="text-muted small">· {{ viewTarget.approved_at?.slice(0, 10) }}</span></div>
-          </CCol>
-          <CCol v-if="viewTarget.rejection_reason" xs="12">
-            <div class="text-muted small fw-semibold mb-1">{{ t('expensex.rejectionReason') }}</div>
-            <div class="p-2 rounded ex-reason">{{ viewTarget.rejection_reason }}</div>
-          </CCol>
+
           <CCol v-if="viewTarget.notes" xs="12">
-            <div class="text-muted small fw-semibold mb-1">{{ t('expenses.additionalNotes') }}</div>
-            <div class="p-2 bg-light rounded">{{ viewTarget.notes }}</div>
+            <div class="xd-card">
+              <div class="xd-card-title">📝 {{ t('expensex.detail.notes') }}</div>
+              <div class="xd-notes">{{ viewTarget.notes }}</div>
+            </div>
           </CCol>
         </CRow>
       </CModalBody>
@@ -484,6 +513,16 @@ const closeCtx = () => { ctx.value.show = false }
 const showViewModal = ref(false)
 const viewTarget = ref(null)
 function openView(e) { viewTarget.value = e; showViewModal.value = true }
+function formatDay(d) {
+  if (!d) return '—'
+  const dt = new Date(String(d).slice(0, 10) + 'T00:00:00')
+  return isNaN(dt) ? String(d).slice(0, 10) : dt.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+}
+function formatStamp(ts) {
+  if (!ts) return '—'
+  const dt = new Date(String(ts).replace(' ', 'T'))
+  return isNaN(dt) ? String(ts) : dt.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
 
 // ── add / edit ──
 const showAddModal = ref(false)
@@ -848,4 +887,39 @@ onBeforeUnmount(() => {
 }
 .ex-ctx-item:hover { background: #eaf2ff; }
 .ex-ctx-danger { color: #c62828; }
+
+/* ── Expense details ── */
+.xd-hero { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 18px 20px; border-radius: 12px; color: #fff; background: linear-gradient(135deg, #132a46, #1c3a60); }
+.xd-hero--approved { background: linear-gradient(135deg, #00692f, #007f3e 60%, #1f9d55); }
+.xd-hero--pending  { background: linear-gradient(135deg, #8a5a00, #b7791f); }
+.xd-hero--rejected { background: linear-gradient(135deg, #8b1e1e, #c53030); }
+.xd-hero-main { min-width: 0; flex: 1 1 260px; }
+.xd-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.xd-chip { background: rgba(255,255,255,.18); border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+.xd-desc { font-size: 1.25rem; font-weight: 700; line-height: 1.25; word-break: break-word; }
+.xd-school { font-size: 13px; opacity: .85; margin-top: 4px; }
+.xd-hero-side { text-align: right; flex: 0 0 auto; }
+.xd-amount { font-size: 1.75rem; font-weight: 800; letter-spacing: .01em; margin-bottom: 6px; }
+.xd-status { background: #fff; color: #132a46; border-radius: 999px; padding: 2px 12px; font-size: 12px; font-weight: 700; text-transform: uppercase; }
+.xd-status--light { background: rgba(255,255,255,.2); color: #fff; }
+.xd-card { border: 1px solid var(--cui-border-color, #e3e8ef); border-radius: 10px; padding: 14px 16px; background: var(--cui-body-bg, #fff); }
+.xd-card--fuel { background: linear-gradient(180deg, #fff8e6, #fff); border-color: #f3d48a; }
+.xd-card-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #132a46; margin-bottom: 10px; }
+.xd-list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
+.xd-list dt { color: var(--cui-secondary-color, #6c757d); font-weight: 500; }
+.xd-list dd { margin: 0; word-break: break-word; }
+.xd-plate { font-family: ui-monospace, monospace; font-size: 1.1rem; font-weight: 700; }
+.xd-plate-name { font-family: inherit; font-size: 13px; font-weight: 500; color: var(--cui-secondary-color, #6c757d); margin-left: 8px; }
+.xd-fuel-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.xd-fuel-stats > div { background: #fff; border: 1px solid #f3d48a; border-radius: 8px; padding: 10px; text-align: center; }
+.xd-stat { font-size: 1.15rem; font-weight: 800; color: #8a5a00; }
+.xd-stat-label { font-size: 12px; color: var(--cui-secondary-color, #6c757d); }
+.xd-trail { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--cui-border-color, #e3e8ef); }
+.xd-step { position: relative; padding: 0 0 12px 8px; }
+.xd-step:last-child { padding-bottom: 0; }
+.xd-step::before { content: ''; position: absolute; left: -25px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: #adb5bd; border: 2px solid #fff; box-shadow: 0 0 0 1px #adb5bd; }
+.xd-step--done::before { background: #007f3e; box-shadow: 0 0 0 1px #007f3e; }
+.xd-step--rejected::before { background: #e55353; box-shadow: 0 0 0 1px #e55353; }
+.xd-step--waiting::before { background: #f9b115; box-shadow: 0 0 0 1px #f9b115; }
+.xd-notes { white-space: pre-wrap; font-size: 14px; }
 </style>

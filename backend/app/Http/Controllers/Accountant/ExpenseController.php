@@ -46,7 +46,7 @@ class ExpenseController extends Controller
     {
         $request->validate(['per_page' => 'nullable|integer|min:5|max:500']);
 
-        $query = $this->filtered($request, Expense::with(['school', 'category', 'recorder', 'approver', 'supplier:id,name,code', 'supplierBill:id,bill_number,status', 'vehicle:id,plate_number'])
+        $query = $this->filtered($request, Expense::with(['school', 'category', 'recorder', 'approver', 'supplier:id,name,code', 'supplierBill:id,bill_number,status', 'vehicle:id,plate_number,make,model'])
             ->latest('expense_date')->latest('id'));
 
         // Totals of everything the filters match (not just the page on screen): what was spent, what waits, what is owed.
@@ -109,12 +109,12 @@ class ExpenseController extends Controller
         $expense = Expense::create($data);
         AuditLog::record('expense.created', $expense, [], $data);
 
-        return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'vehicle:id,plate_number'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)], 201);
+        return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'vehicle:id,plate_number,make,model'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)], 201);
     }
 
     public function show(Expense $expense): JsonResponse
     {
-        return response()->json(new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number'])));
+        return response()->json(new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number,make,model'])));
     }
 
     public function update(Request $request, Expense $expense): JsonResponse
@@ -152,7 +152,7 @@ class ExpenseController extends Controller
         $expense->update($data);
         AuditLog::record('expense.updated', $expense, $before, $data);
 
-        return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)]);
+        return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number,make,model'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)]);
     }
 
     /** A category must belong to this school: a bare `exists` rule ignores the tenant scope. */
@@ -279,7 +279,7 @@ class ExpenseController extends Controller
         $expense->update(['status' => 'rejected', 'approved_by' => Tenant::actorId(), 'approved_at' => now(), 'rejection_reason' => trim($data['reason'])]);
         AuditLog::record('expense.rejected', $expense, $before, ['status' => 'rejected', 'reason' => $data['reason']]);
 
-        return response()->json(new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number'])));
+        return response()->json(new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number,make,model'])));
     }
 
     public function approve(Expense $expense): JsonResponse
@@ -296,6 +296,6 @@ class ExpenseController extends Controller
         ]);
         AuditLog::record('expense.approved', $expense, $before, ['status' => 'approved']);
 
-        return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)]);
+        return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number,make,model'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)]);
     }
 }
