@@ -49,6 +49,8 @@
       </CCardBody>
     </CCard>
 
+    <TwoFactorSettingsCard class="mt-3" />
+
   </CContainer>
 </template>
 
@@ -56,6 +58,7 @@
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '@/services/api'
+import TwoFactorSettingsCard from '@/components/TwoFactorSettingsCard.vue'
 
 const { t } = useI18n()
 

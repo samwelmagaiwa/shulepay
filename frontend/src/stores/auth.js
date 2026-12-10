@@ -61,7 +61,21 @@ export const useAuthStore = defineStore('auth', () => {
       return { requires_2fa: true, challenge: res.data.challenge }
     }
 
-    const { token: t, user: u } = res.data
+    return completeSignIn(res.data)
+  }
+
+  /**
+   * Second step for accounts with two-factor sign-in: exchange the challenge from login()
+   * and the SMS code for a token. The answer has the same shape as a plain login.
+   */
+  async function verifyTwoFactor(challenge, code) {
+    const res = await api.post('/2fa/verify', { challenge, code })
+    return completeSignIn(res.data)
+  }
+
+  // Shared by both sign-in paths, so a 2FA sign-in leaves exactly the same state as a plain one.
+  async function completeSignIn(data) {
+    const { token: t, user: u } = data ?? {}
 
     if (!t) throw new Error(i18n.global.t('errors.invalidToken'))
 
@@ -111,6 +125,6 @@ export const useAuthStore = defineStore('auth', () => {
     isTeacher, isHeadTeacher, isHeadmaster, isAcademicTeacher,
     isAcademicPri, isAcademicSec, isAcademicStaff, isStaff,
     mustChangePassword,
-    login, logout, fetchMe,
+    login, verifyTwoFactor, logout, fetchMe,
   }
 })

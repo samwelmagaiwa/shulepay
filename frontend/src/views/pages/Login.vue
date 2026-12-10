@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/services/api'
@@ -52,7 +52,11 @@ async function handleLogin() {
 
   try {
     // No school_id: the backend resolves the user's school from their own record.
-    await auth.login(email.value, password.value)
+    const result = await auth.login(email.value, password.value)
+    if (result?.requires_2fa) {
+      startCodeStep(result.challenge)
+      return
+    }
     window.location.href = '/dashibodi'
   } catch (e) {
     const errors = e?.response?.data?.errors
@@ -63,6 +67,109 @@ async function handleLogin() {
     isLoading.value = false
   }
 }
+
+// ── Second step: SMS code for accounts with two-factor sign-in ────────────────
+// The password step hands back a one-time challenge; only with it can a code be
+// sent or checked. Nothing is stored until /2fa/verify returns a token.
+const RESEND_SECONDS = 60
+const step        = ref('password')   // 'password' | 'code'
+const challenge   = ref('')
+const code        = ref('')
+const infoMessage = ref('')
+const sending     = ref(false)
+const resendIn    = ref(0)
+const codeInput   = ref(null)
+let resendTimer   = null
+
+const codeValid = computed(() => /^\d{6}$/.test(code.value))
+
+function startResendTimer(seconds = RESEND_SECONDS) {
+  clearInterval(resendTimer)
+  resendIn.value = seconds
+  resendTimer = setInterval(() => {
+    resendIn.value = Math.max(0, resendIn.value - 1)
+    if (resendIn.value === 0) clearInterval(resendTimer)
+  }, 1000)
+}
+
+function startCodeStep(newChallenge) {
+  challenge.value    = newChallenge
+  password.value     = ''           // not needed any more; a fresh sign-in asks for it again
+  code.value         = ''
+  infoMessage.value  = ''
+  errorMessage.value = ''
+  isLoading.value    = false
+  step.value         = 'code'
+  requestCode()
+}
+
+function backToPassword(message = '') {
+  clearInterval(resendTimer)
+  resendIn.value     = 0
+  challenge.value    = ''
+  code.value         = ''
+  infoMessage.value  = ''
+  errorMessage.value = message
+  isLoading.value    = false
+  step.value         = 'password'
+}
+
+async function requestCode() {
+  if (sending.value || resendIn.value > 0) return
+  sending.value      = true
+  errorMessage.value = ''
+  infoMessage.value  = ''
+  try {
+    const { data } = await api.post('/2fa/request', { challenge: challenge.value })
+    infoMessage.value = data?.message || t('twofa.codeSent')
+    startResendTimer()
+    nextTick(() => codeInput.value?.focus())
+  } catch (e) {
+    const res = e?.response
+    const message = res?.data?.message || t('twofa.sendFailed')
+    if (res?.data?.code === 'TWO_FA_EXPIRED') {
+      backToPassword(message)
+    } else {
+      // SMS_UNAVAILABLE (SMS switched off), no phone, or asked too soon (429): say so and stay here.
+      errorMessage.value = message
+      if (res?.status === 429) startResendTimer()
+    }
+  } finally {
+    sending.value = false
+  }
+}
+
+async function verifyCode() {
+  errorMessage.value = ''
+  if (!codeValid.value) {
+    errorMessage.value = t('twofa.codeFormat')
+    return
+  }
+  isLoading.value = true
+  try {
+    await auth.verifyTwoFactor(challenge.value, code.value)
+    clearInterval(resendTimer)
+    window.location.href = '/dashibodi'
+  } catch (e) {
+    const data = e?.response?.data
+    const message = data?.errors?.code?.[0] || data?.message || e?.message || t('twofa.codeWrong')
+    if (data?.code === 'TWO_FA_EXPIRED') {
+      backToPassword(message)
+      return
+    }
+    errorMessage.value = message
+    code.value = ''
+    isLoading.value = false
+  }
+}
+
+function onCodeInput(event) {
+  // Digits only, at most six: pasted codes with spaces or dashes still work.
+  code.value = String(event.target.value).replace(/\D/g, '').slice(0, 6)
+  event.target.value = code.value
+}
+
+onBeforeUnmount(() => clearInterval(resendTimer))
 </script>
 
 <template>
@@ -362,7 +469,7 @@ async function handleLogin() {
           <p class="subtitle">{{ t('auth.subtitle') }}</p>
         </div>
 
-        <form @submit.prevent="handleLogin" class="login-form">
+        <form v-if="step === 'password'" @submit.prevent="handleLogin" class="login-form">
           <div v-if="errorMessage" class="alert alert-danger mb-4">
             {{ errorMessage }}
           </div>
@@ -411,6 +518,51 @@ async function handleLogin() {
             <span v-if="!isLoading">{{ t('auth.login') }}</span>
             <div v-else class="luxury-loader"></div>
           </button>
+        </form>
+
+        <form v-else @submit.prevent="verifyCode" class="login-form" novalidate>
+          <h3 class="step-title">{{ t('twofa.title') }}</h3>
+          <p class="step-hint">{{ t('twofa.hint') }}</p>
+
+          <div v-if="errorMessage" class="alert alert-danger mb-3" role="alert">
+            {{ errorMessage }}
+          </div>
+          <div v-if="infoMessage" class="alert alert-info mb-3" role="status">
+            {{ infoMessage }}
+          </div>
+
+          <div class="form-group mb-4">
+            <label class="form-label" for="twofa-code">{{ t('twofa.codeLabel') }}</label>
+            <input
+              id="twofa-code"
+              ref="codeInput"
+              :value="code"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              autocomplete="one-time-code"
+              :placeholder="t('twofa.codePlaceholder')"
+              class="form-input code-input"
+              :disabled="isLoading"
+              @input="onCodeInput"
+            />
+          </div>
+
+          <button type="submit" class="submit-btn" :disabled="isLoading || !codeValid">
+            <span v-if="!isLoading">{{ t('twofa.verify') }}</span>
+            <div v-else class="luxury-loader"></div>
+          </button>
+
+          <div class="code-actions">
+            <button type="button" class="link-btn" :disabled="sending || resendIn > 0 || isLoading" @click="requestCode">
+              <span v-if="resendIn > 0">{{ t('twofa.resendIn', { s: resendIn }) }}</span>
+              <span v-else-if="sending">{{ t('twofa.sending') }}</span>
+              <span v-else>{{ t('twofa.resend') }}</span>
+            </button>
+            <button type="button" class="link-btn" :disabled="isLoading" @click="backToPassword()">
+              {{ t('twofa.back') }}
+            </button>
+          </div>
         </form>
 
         <p class="activate-link"><router-link to="/activate">{{ t('activate.loginLink') }}</router-link></p>
@@ -523,6 +675,21 @@ async function handleLogin() {
   border: 1px solid rgba(220,53,69,.3);
   color: #ff6b6b;
 }
+.alert-info {
+  background: rgba(13,202,240,.12);
+  border: 1px solid rgba(13,202,240,.3);
+  color: #9eeaf9;
+}
+.step-title { color: #fff; font-size: 1.15rem; font-weight: 700; margin-bottom: .35rem; text-align: center; }
+.step-hint { color: rgba(255,255,255,.7); font-size: .88rem; text-align: center; margin-bottom: 1.25rem; }
+.code-input { text-align: center; font-size: 1.5rem; letter-spacing: .5rem; font-variant-numeric: tabular-nums; }
+.code-actions { display: flex; justify-content: space-between; gap: .75rem; margin-top: 1rem; flex-wrap: wrap; }
+.link-btn {
+  background: none; border: 0; padding: 0; color: rgba(255,255,255,.85);
+  text-decoration: underline; font-size: .88rem; cursor: pointer;
+}
+.link-btn:hover:not(:disabled) { color: #fff; }
+.link-btn:disabled { opacity: .55; cursor: default; text-decoration: none; }
 .activate-link { margin-top: 1.25rem; text-align: center; font-size: .9rem; }
 .activate-link a { color: rgba(255,255,255,.85); text-decoration: underline; }
 .activate-link a:hover { color: #fff; }
