@@ -146,6 +146,10 @@ class UserSettingsController extends Controller
         if (! $user->phone) {
             return response()->json(['message' => __('You need a phone number to turn on two-factor authentication.')], 422);
         }
+        // Two-factor sign-in depends on SMS codes: turning it on while they cannot be sent would lock the user out.
+        if (! $this->sms->codesEnabled()) {
+            return response()->json(['message' => __('Two-factor sign-in needs SMS, which is switched off right now.')], 422);
+        }
 
         OtpCode::where('user_id', $user->id)->whereNull('used_at')->update(['used_at' => now()]);
 

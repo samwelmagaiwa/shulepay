@@ -138,8 +138,11 @@ class SmsService
      */
     public function sendSecurityCode(string $phone, string $message): bool
     {
-        if (! config('sms.codes_enabled')) {
-            return $this->send($phone, $message);
+        // Switched off: nothing leaves the server, and the caller is told the code did not go out.
+        if (! $this->codesEnabled()) {
+            Log::info('[SMS-off] security code not sent to '.$this->normaliseTz($phone));
+
+            return false;
         }
 
         $general = config('sms.enabled');
@@ -149,6 +152,12 @@ class SmsService
         } finally {
             config(['sms.enabled' => $general]);
         }
+    }
+
+    /** Whether one-time codes (activation, two-factor) are sent by SMS at all. */
+    public function codesEnabled(): bool
+    {
+        return (bool) config('sms.codes_enabled');
     }
 
     /** Tanzanian numbers arrive as 0712…, 712…, 255712… or +255712… — all become +255712… */

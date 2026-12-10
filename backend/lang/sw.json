@@ -159,5 +159,10 @@
     "A code was just sent. Please wait a minute before asking for another.": "Msimbo umetumwa sasa hivi. Tafadhali subiri dakika moja kabla ya kuomba mwingine.",
     "Too many wrong codes. Please sign in again.": "Misimbo mingi isiyo sahihi. Tafadhali ingia tena.",
     "The selected class does not belong to this school.": "Darasa ulilochagua si la shule hii.",
-    "Some pupils on this register are not enrolled in this class.": "Baadhi ya wanafunzi kwenye daftari hili hawajasajiliwa katika darasa hili."
+    "Some pupils on this register are not enrolled in this class.": "Baadhi ya wanafunzi kwenye daftari hili hawajasajiliwa katika darasa hili.",
+    "SMS is switched off, so no code can be sent. Ask the system administrator.": "SMS imezimwa, kwa hiyo msimbo hauwezi kutumwa. Muulize msimamizi wa mfumo.",
+    "Two-factor sign-in needs SMS, which is switched off right now.": "Uthibitisho wa hatua mbili unahitaji SMS, ambayo imezimwa kwa sasa.",
+    "SMS is switched off, so no code can be sent. Ask the system administrator for an activation code.": "SMS imezimwa, kwa hiyo msimbo hauwezi kutumwa. Muulize msimamizi wa mfumo akupe msimbo wa kuwasha akaunti.",
+    "This account is frozen. Unfreeze it first.": "Akaunti hii imefungwa. Ifungue kwanza.",
+    "This account is already activated.": "Akaunti hii tayari imewashwa."
 }

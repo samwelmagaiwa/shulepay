@@ -25,6 +25,6 @@ export default {
   smsInfoTitle: 'Kuwasha kwa SMS',
   smsInfo: 'Mtumiaji mpya hapewi nenosiri. Msimbo wa tarakimu 6 hutumwa kwenye namba ya simu hapo juu; mtumiaji huuweka kisha huchagua nenosiri lake mwenyewe.',
   phoneRequired: 'Namba ya simu inahitajika, kwa sababu msimbo wa kuwasha hutumwa huko.',
-  smsNotSent: 'Akaunti imeundwa, lakini SMS haikuweza kutumwa. Mtumiaji anaweza kuomba msimbo mpya kwenye ukurasa wa Kuwasha.',
+  smsNotSent: 'Akaunti imeundwa, lakini SMS haikutumwa (SMS imezimwa au imeshindikana). Superadmin anaweza kumpa mtumiaji msimbo wa kuwasha akaunti kwenye ukurasa wa Watumiaji (🔑).',
   waiting: 'Inasubiri kuwashwa (msimbo umetumwa kwa SMS)',
 }

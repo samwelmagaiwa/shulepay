@@ -41,12 +41,13 @@ class SmsSecurityCodeSwitchTest extends TestCase
         $this->assertFalse(config('sms.enabled'), 'the general switch is restored afterwards');
     }
 
-    public function test_the_code_switch_can_be_turned_off_too(): void
+    public function test_with_the_code_switch_off_no_code_reaches_the_gateway_and_none_is_reported_sent(): void
     {
-        config(['sms.enabled' => false, 'sms.codes_enabled' => false]);
+        config(['sms.enabled' => true, 'sms.codes_enabled' => false]);
 
-        $this->service()->sendSecurityCode('0743519104', 'code');
+        $sent = $this->service()->sendSecurityCode('0743519104', 'code');
 
-        $this->assertSame([false], $this->seen);
+        $this->assertFalse($sent);
+        $this->assertSame([], $this->seen, 'the gateway is not called at all');
     }
 }

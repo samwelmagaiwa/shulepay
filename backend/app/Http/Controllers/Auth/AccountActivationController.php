@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Services\Auth\AccountActivationService;
+use App\Services\Sms\SmsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
@@ -22,6 +23,10 @@ class AccountActivationController extends Controller
         $data = $request->validate(['identifier' => ['required', 'string', 'max:120']]);
 
         $this->activation->resend($data['identifier']);
+
+        if (! app(SmsService::class)->codesEnabled()) {
+            return response()->json(['message' => __('SMS is switched off, so no code can be sent. Ask the system administrator for an activation code.'), 'code' => 'SMS_UNAVAILABLE']);
+        }
 
         return response()->json(['message' => __('If this account is waiting to be activated, a new code has been sent by SMS.')]);
     }

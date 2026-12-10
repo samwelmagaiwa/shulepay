@@ -25,6 +25,6 @@ export default {
   smsInfoTitle: 'Activation by SMS',
   smsInfo: 'No password is set for the new user. A 6-digit code is sent to the phone number above; the user enters it and then chooses their own password.',
   phoneRequired: 'A phone number is required, because the activation code is sent there.',
-  smsNotSent: 'The account was created, but the SMS could not be sent. The user can ask for a new code from the Activate page.',
+  smsNotSent: 'The account was created, but no SMS was sent (SMS is switched off or failed). A superadmin can give the user an activation code from the Users page (🔑).',
   waiting: 'Waiting for activation (code sent by SMS)',
 }

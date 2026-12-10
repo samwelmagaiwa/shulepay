@@ -103,4 +103,29 @@ class TwoFactorLoginTest extends TestCase
         }
         $this->postJson('/api/2fa/verify', ['challenge' => $challenge, 'code' => $right])->assertUnprocessable()->assertJsonPath('code', 'TWO_FA_EXPIRED');
     }
+
+    public function test_with_sms_codes_off_no_code_is_sent_and_the_user_is_told_so(): void
+    {
+        config(['sms.codes_enabled' => false]);
+        $challenge = $this->challenge();
+
+        $this->postJson('/api/2fa/request', ['challenge' => $challenge])
+            ->assertUnprocessable()->assertJsonPath('code', 'SMS_UNAVAILABLE');
+
+        $this->assertSame([], $this->sms);
+        $this->assertSame(0, OtpCode::where('user_id', $this->user->id)->count());
+    }
+
+    public function test_with_sms_codes_off_two_factor_cannot_be_turned_on(): void
+    {
+        config(['sms.codes_enabled' => false]);
+        $this->user->forceFill(['2fa_enabled' => false])->save();
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($this->user->createToken('t')->plainTextToken)->postJson('/api/settings/toggle-2fa', ['enabled' => true])
+            ->assertUnprocessable();
+
+        $this->assertFalse($this->user->fresh()->{'2fa_enabled'});
+        $this->assertSame([], $this->sms);
+    }
 }

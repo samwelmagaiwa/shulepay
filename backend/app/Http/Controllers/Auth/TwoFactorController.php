@@ -52,6 +52,11 @@ class TwoFactorController extends Controller
             return response()->json(['message' => __('The phone number is not available.')], 422);
         }
 
+        // No code can reach the phone; say so instead of pretending, and leave any code already given untouched.
+        if (! $this->sms->codesEnabled()) {
+            return response()->json(['message' => __('SMS is switched off, so no code can be sent. Ask the system administrator.'), 'code' => 'SMS_UNAVAILABLE'], 422);
+        }
+
         $last = OtpCode::where('user_id', $user->id)->latest()->first();
         if ($last && $last->created_at->gt(now()->subSeconds(self::RESEND_AFTER_SECONDS))) {
             return response()->json(['message' => __('A code was just sent. Please wait a minute before asking for another.')], 429);

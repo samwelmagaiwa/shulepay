@@ -611,6 +611,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('users/{user}', [SuperadminUserController::class, 'destroy']);
         Route::post('users/{user}/deactivate', [SuperadminUserController::class, 'deactivate']);
         Route::post('users/{user}/reactivate', [SuperadminUserController::class, 'reactivate']);
+        Route::post('users/{user}/activation-code', [SuperadminUserController::class, 'activationCode'])->middleware('throttle:10,1');
         Route::put('users/{user}/permissions', [SuperadminUserController::class, 'syncPermissions']);
         Route::put('users/{user}/restrict', [SuperadminUserController::class, 'restrictPermissions']);
 

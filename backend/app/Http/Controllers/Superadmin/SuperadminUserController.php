@@ -187,6 +187,31 @@ class SuperadminUserController extends Controller
     }
 
     // ── Reactivate a frozen user ─────────────────────────────────────────────
+    /**
+     * POST /api/superadmin/users/{user}/activation-code
+     *
+     * A new activation code for an account still waiting to be activated, shown once to the superadmin to hand to
+     * the person directly — the way in while SMS is switched off. The code itself is never logged.
+     */
+    public function activationCode(User $user, AccountActivationService $activation): JsonResponse
+    {
+        if (! $user->is_active) {
+            return response()->json(['message' => __('This account is frozen. Unfreeze it first.')], 422);
+        }
+        if (! $user->must_change_password) {
+            return response()->json(['message' => __('This account is already activated.')], 422);
+        }
+
+        $code = $activation->handOver($user);
+        AuditLogger::log('activation_code_handed_over', $user, ['by' => auth()->id()]);
+
+        return response()->json([
+            'code' => $code,
+            'expires_at' => $user->fresh()->activation_expires_at?->toIso8601String(),
+            'identifier' => $user->email ?: $user->phone,
+        ]);
+    }
+
     public function reactivate(User $user): JsonResponse
     {
         $this->guardSelf($user);

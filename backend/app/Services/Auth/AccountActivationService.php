@@ -85,9 +85,35 @@ class AccountActivationService
             ->filter(fn (User $u) => self::phoneKey((string) $u->phone) === $key)->values();
     }
 
-    /** Send a fresh code to the account(s) behind an identifier. Silent when nothing matches or one was sent a moment ago. */
+    /**
+     * A fresh activation code for an administrator to hand to the person directly (in person or by a phone call),
+     * for when SMS is switched off. Nothing is texted; the code is returned once and stored only as a keyed hash,
+     * with the same lifetime and try limit as an SMS code. Any earlier code stops working.
+     */
+    public function handOver(User $user): string
+    {
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+        $user->forceFill([
+            'activation_code_hash' => $this->hash($code),
+            'activation_expires_at' => now()->addHours(self::CODE_HOURS),
+            'activation_sent_at' => now(),
+            'activation_attempts' => 0,
+        ])->saveQuietly();
+
+        return $code;
+    }
+
+    /**
+     * Send a fresh code to the account(s) behind an identifier. Silent when nothing matches or one was sent a moment
+     * ago. While SMS codes are off nothing is reissued, so a code an administrator handed over keeps working.
+     */
     public function resend(string $identifier): void
     {
+        if (! $this->sms->codesEnabled()) {
+            return;
+        }
+
         foreach ($this->pending($identifier) as $user) {
             if ($user->activation_sent_at && $user->activation_sent_at->gt(now()->subSeconds(self::RESEND_AFTER_SECONDS))) {
                 continue;

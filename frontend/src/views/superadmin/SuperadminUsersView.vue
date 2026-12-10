@@ -155,6 +155,30 @@ function toggleFormPerm(perm) {
   formPerms.value = s
 }
 
+// ── Activation code handed over by the superadmin (the way in while SMS is off) ──
+const codeResult = ref(null)
+const codeLoading = ref(null)
+const codeCopied = ref(false)
+async function issueActivationCode(user) {
+  codeLoading.value = user.id
+  codeCopied.value = false
+  try {
+    const { data } = await api.post(`/superadmin/users/${user.id}/activation-code`)
+    codeResult.value = { ...data, name: user.name }
+  } catch (e) {
+    notify.error(e?.response?.data?.message || t('userMgmt.activationCodeFailed'))
+  } finally {
+    codeLoading.value = null
+  }
+}
+function closeCode() {
+  codeResult.value = null   // the code is not kept anywhere once the dialog closes
+}
+async function copyCode() {
+  try { await navigator.clipboard.writeText(codeResult.value.code); codeCopied.value = true } catch { /* clipboard blocked: the code is on screen */ }
+}
+const codeExpiry = computed(() => (codeResult.value?.expires_at ? new Date(codeResult.value.expires_at).toLocaleString() : ''))
+
 // ── Deactivate ─────────────────────────────────────────────────────────────────
 function openDeactivate(user) {
   deactivateTarget.value = user
@@ -424,6 +448,13 @@ function moduleActive(perms, set) { return perms.filter(p => set.has(p)).length 
                   <div class="d-flex gap-1 justify-content-center flex-wrap">
                     <CButton size="sm" color="warning" variant="ghost" :title="t('common.edit')" @click="openEdit(u)">✏️</CButton>
                     <CButton
+                      v-if="u.is_active && u.must_change_password"
+                      size="sm" color="info" variant="ghost"
+                      :title="t('userMgmt.activationCodeTip')"
+                      :disabled="codeLoading === u.id"
+                      @click="issueActivationCode(u)"
+                    >🔑</CButton>
+                    <CButton
                       v-if="u.is_active && !u.roles?.some(r=>r.name==='superadmin')"
                       size="sm" color="danger" variant="ghost"
                       :title="t('userMgmt.freezeAccountTip')"
@@ -545,6 +576,22 @@ function moduleActive(perms, set) { return perms.filter(p => set.has(p)).length 
           {{ editTarget ? t('userMgmt.saveChanges') : t('userMgmt.createUser') }}
         </CButton>
       </CModalFooter>
+    </CModal>
+
+    <!-- ── Activation code (shown once) ────────────────────────────────────────── -->
+    <CModal :visible="!!codeResult" @close="closeCode" backdrop="static">
+      <CModalHeader><CModalTitle>🔑 {{ t('userMgmt.activationCodeTitle') }}</CModalTitle></CModalHeader>
+      <CModalBody v-if="codeResult">
+        <div class="text-muted small mb-2">{{ t('userMgmt.activationCodeFor', { name: codeResult.name }) }}</div>
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <div class="flex-grow-1 text-center fw-bold py-2 rounded" style="font-size:2rem; letter-spacing:.4em; font-family:ui-monospace,monospace; background:#f1f5f9;">{{ codeResult.code }}</div>
+          <CButton color="secondary" variant="outline" @click="copyCode">{{ codeCopied ? t('userMgmt.copied') : t('userMgmt.copy') }}</CButton>
+        </div>
+        <p class="mb-2">{{ t('userMgmt.activationCodeHow', { identifier: codeResult.identifier }) }}</p>
+        <p class="small text-muted mb-2">{{ t('userMgmt.activationCodeExpires', { when: codeExpiry }) }}</p>
+        <CAlert color="warning" class="py-2 small mb-0">{{ t('userMgmt.activationCodeOnce') }}</CAlert>
+      </CModalBody>
+      <CModalFooter><CButton color="primary" @click="closeCode">{{ t('common.close') }}</CButton></CModalFooter>
     </CModal>
 
     <!-- ── Freeze / Deactivate Modal ─────────────────────────────────────────── -->
