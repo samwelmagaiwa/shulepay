@@ -376,9 +376,9 @@ Route::middleware('auth:sanctum')->group(function () {
         // Expense Categories
         Route::apiResource('expense-categories', ExpenseCategoryController::class)->except(['show']);
         // Optional second level under a category
-        Route::post('expense-categories/{expenseCategory}/subcategories', [ExpenseSubcategoryController::class, 'store']);
-        Route::put('expense-subcategories/{subcategory}', [ExpenseSubcategoryController::class, 'update']);
-        Route::delete('expense-subcategories/{subcategory}', [ExpenseSubcategoryController::class, 'destroy']);
+        Route::post('expense-categories/{expenseCategory}/subcategories', [ExpenseSubcategoryController::class, 'store'])->middleware('throttle:60,1');
+        Route::put('expense-subcategories/{subcategory}', [ExpenseSubcategoryController::class, 'update'])->middleware('throttle:60,1');
+        Route::delete('expense-subcategories/{subcategory}', [ExpenseSubcategoryController::class, 'destroy'])->middleware('throttle:60,1');
 
         // Expenses
         Route::apiResource('expenses', ExpenseController::class);

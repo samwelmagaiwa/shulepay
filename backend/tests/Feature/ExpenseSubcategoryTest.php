@@ -275,4 +275,48 @@ class ExpenseSubcategoryTest extends TestCase
         $id = ExpenseChangeRequest::first()->id;
         $this->as($this->owner)->postJson("/api/expense-change-requests/{$id}/approve")->assertStatus(422);
     }
+
+    // ── access control and tampering ──
+
+    public function test_a_parent_account_cannot_touch_sub_categories(): void
+    {
+        $sub = $this->sub('Bread');
+        $parent = User::factory()->create(['school_id' => $this->school->id]);
+        $parent->assignRole('parent');
+
+        $this->as($parent)->postJson("/api/expense-categories/{$this->food->id}/subcategories", ['name' => 'X'])->assertForbidden();
+        $this->as($parent)->putJson("/api/expense-subcategories/{$sub->id}", ['name' => 'X'])->assertForbidden();
+        $this->as($parent)->deleteJson("/api/expense-subcategories/{$sub->id}")->assertForbidden();
+        $this->assertSame('Bread', $sub->fresh()->name);
+    }
+
+    public function test_nobody_signed_out_can_reach_them(): void
+    {
+        $this->app['auth']->forgetGuards();
+        $this->postJson("/api/expense-categories/{$this->food->id}/subcategories", ['name' => 'X'])->assertUnauthorized();
+    }
+
+    public function test_school_and_category_in_the_request_body_are_ignored(): void
+    {
+        $other = School::create(['name' => 'Nyingine', 'code' => 'OTH', 'slug' => 'nyingine', 'level' => 'primary']);
+
+        $this->as($this->owner)->postJson("/api/expense-categories/{$this->food->id}/subcategories", [
+            'name' => 'Bread', 'school_id' => $other->id, 'category_id' => $this->stationery->id,
+        ])->assertCreated();
+
+        $sub = ExpenseSubcategory::withoutGlobalScopes()->first();
+        $this->assertSame($this->school->id, (int) $sub->school_id);
+        $this->assertSame($this->food->id, (int) $sub->category_id);
+
+        // an update cannot move it to another category or school either
+        $this->as($this->owner)->putJson("/api/expense-subcategories/{$sub->id}", ['name' => 'Bakery', 'category_id' => $this->stationery->id, 'school_id' => $other->id])->assertOk();
+        $sub->refresh();
+        $this->assertSame($this->food->id, (int) $sub->category_id);
+        $this->assertSame($this->school->id, (int) $sub->school_id);
+    }
+
+    public function test_a_very_long_name_is_refused(): void
+    {
+        $this->as($this->owner)->postJson("/api/expense-categories/{$this->food->id}/subcategories", ['name' => str_repeat('a', 151)])->assertStatus(422);
+    }
 }
