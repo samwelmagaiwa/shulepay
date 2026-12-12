@@ -223,7 +223,7 @@ export default {
     saveFailed:      'Could not save the category.',
     deleteFailed:    'Could not delete. It may already be used by an expense.',
     subcategories:   'Sub-categories',
-    subHint:         'Optional. Split "{name}" into smaller parts, for example Food into cooking oil, vegetables and bread. An expense can then be filed under one of them.',
+    subHint:         'Split into smaller parts, e.g. Food → cooking oil, vegetables, bread.',
     subNone:         'No sub-categories yet. Expenses in this category are filed under it directly.',
     subPlaceholder:  'e.g. Cooking oil',
     subNameRequired: 'Sub-category name is required.',

@@ -220,7 +220,7 @@ export default {
     saveFailed:      'Imeshindwa kuhifadhi kundi.',
     deleteFailed:    'Imeshindwa kufuta. Huenda linatumika kwenye matumizi.',
     subcategories:   'Kategoria ndogo',
-    subHint:         'Si lazima. Gawa "{name}" kuwa sehemu ndogo, kwa mfano Chakula kuwa mafuta ya kupikia, mboga na mikate. Matumizi yanaweza kuwekwa chini ya mojawapo.',
+    subHint:         'Gawa kuwa sehemu ndogo, mf. Chakula → mafuta ya kupikia, mboga, mikate.',
     subNone:         'Hakuna kategoria ndogo bado. Matumizi ya kategoria hii huwekwa moja kwa moja chini yake.',
     subPlaceholder:  'mf. Mafuta ya kupikia',
     subNameRequired: 'Jina la kategoria ndogo linahitajika.',

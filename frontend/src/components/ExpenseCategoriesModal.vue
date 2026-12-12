@@ -235,37 +235,38 @@ watch(() => props.visible, (open) => {
               </CTableDataCell>
             </CTableRow>
 
-            <!-- The sub-categories of this category (optional: most categories have none) -->
+            <!-- The sub-categories of this category (optional, as many as needed) -->
             <CTableRow v-if="expanded === c.id" class="ec-subrow">
               <CTableDataCell colspan="5">
-                <div class="small text-muted mb-2">{{ t('expenseCategories.subHint', { name: c.name }) }}</div>
-                <CAlert v-if="subError" color="danger" class="py-1 small mb-2">{{ subError }}</CAlert>
+                <div class="ec-subbox">
+                  <div class="ec-subhead">{{ t('expenseCategories.subHint') }}</div>
 
-                <div v-if="!(c.subcategories || []).length" class="small text-muted mb-2">{{ t('expenseCategories.subNone') }}</div>
-                <div v-else class="d-flex flex-wrap gap-2 mb-2">
-                  <span v-for="s in c.subcategories" :key="s.id" class="ec-chip">
-                    <span class="fw-semibold">{{ s.name }}</span>
-                    <template v-if="subDeleteId === s.id">
-                      <span class="text-danger ms-1">{{ t('expenseCategories.subConfirm') }}</span>
-                      <button type="button" class="ec-chip-btn text-danger" :disabled="busy" @click="removeSub(s)">✔</button>
-                      <button type="button" class="ec-chip-btn" @click="subDeleteId = null">✖</button>
-                    </template>
-                    <template v-else>
-                      <button type="button" class="ec-chip-btn" :title="t('common.edit')" @click="editSub(s)">✏️</button>
-                      <button type="button" class="ec-chip-btn" :title="t('common.delete')" @click="subDeleteId = s.id">🗑️</button>
-                    </template>
-                  </span>
-                </div>
+                  <div v-if="(c.subcategories || []).length" class="ec-chips">
+                    <span v-for="s in c.subcategories" :key="s.id" class="ec-chip" :class="{ 'ec-chip--edit': subDraft.editingId === s.id }">
+                      <span class="ec-chip-name">{{ s.name }}</span>
+                      <template v-if="subDeleteId === s.id">
+                        <button type="button" class="ec-chip-btn ec-chip-btn--yes" :disabled="busy" :title="t('common.delete')" @click="removeSub(s)">✔</button>
+                        <button type="button" class="ec-chip-btn" :title="t('common.cancel')" @click="subDeleteId = null">✖</button>
+                      </template>
+                      <template v-else>
+                        <button type="button" class="ec-chip-btn" :title="t('common.edit')" @click="editSub(s)">✏️</button>
+                        <button type="button" class="ec-chip-btn" :title="t('common.delete')" @click="subDeleteId = s.id">🗑️</button>
+                      </template>
+                    </span>
+                  </div>
 
-                <div class="d-flex gap-2 align-items-center">
-                  <CFormInput v-model="subDraft.name" size="sm" maxlength="150" style="max-width:320px"
-                              :placeholder="t('expenseCategories.subPlaceholder')" @keyup.enter="saveSub(c)" />
-                  <CButton color="primary" size="sm" :disabled="busy" @click="saveSub(c)">
-                    {{ subDraft.editingId ? t('common.save') : t('common.add') }}
-                  </CButton>
-                  <CButton v-if="subDraft.editingId" color="secondary" variant="outline" size="sm" @click="resetSub">
-                    {{ t('common.cancel') }}
-                  </CButton>
+                  <div class="ec-subadd">
+                    <CFormInput v-model="subDraft.name" size="sm" maxlength="150" :invalid="!!subError"
+                                :placeholder="t('expenseCategories.subPlaceholder')"
+                                @input="subError = ''" @keyup.enter="saveSub(c)" />
+                    <CButton color="primary" size="sm" :disabled="busy" @click="saveSub(c)">
+                      {{ subDraft.editingId ? t('common.save') : '+ ' + t('common.add') }}
+                    </CButton>
+                    <CButton v-if="subDraft.editingId" color="secondary" variant="outline" size="sm" @click="resetSub">
+                      {{ t('common.cancel') }}
+                    </CButton>
+                  </div>
+                  <div v-if="subError" class="ec-suberr">{{ subError }}</div>
                 </div>
               </CTableDataCell>
             </CTableRow>
@@ -298,8 +299,17 @@ watch(() => props.visible, (open) => {
 
 <style scoped>
 .ec-scroll { max-height: min(50vh, 420px); overflow: auto; }
-.ec-subrow > td { background: var(--cui-tertiary-bg, #f6f8fb); }
-.ec-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px; border: 1px solid #c8d3e0; border-radius: 999px; background: #fff; font-size: .8rem; }
-.ec-chip-btn { border: 0; background: transparent; padding: 0 3px; line-height: 1; cursor: pointer; }
+.ec-subrow > td { background: var(--cui-tertiary-bg, #f6f8fb); padding-top: 0; }
+.ec-subbox { padding: 10px 12px; border-left: 3px solid #5856d6; background: #fff; border-radius: 0 6px 6px 0; }
+.ec-subhead { font-size: .75rem; color: #7b8794; margin-bottom: 8px; }
+.ec-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ec-chip { display: inline-flex; align-items: center; gap: 2px; padding: 3px 6px 3px 12px; border: 1px solid #d5dbea; border-radius: 999px; background: #f4f5ff; font-size: .82rem; }
+.ec-chip--edit { border-color: #5856d6; background: #e9e8ff; }
+.ec-chip-name { font-weight: 600; color: #2c3350; }
+.ec-chip-btn { border: 0; background: transparent; padding: 0 3px; line-height: 1; cursor: pointer; font-size: .8rem; opacity: .7; }
+.ec-chip-btn:hover { opacity: 1; }
+.ec-chip-btn--yes { color: #e55353; }
+.ec-subadd { display: flex; gap: 8px; align-items: center; max-width: 460px; }
+.ec-suberr { margin-top: 6px; font-size: .78rem; color: #e55353; }
 .ec-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--cui-tertiary-bg, #f3f4f7); }
 </style>
