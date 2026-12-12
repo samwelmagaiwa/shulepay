@@ -10,12 +10,15 @@ export const useAuthStore = defineStore('auth', () => {
     return (!v || v === 'undefined' || v === 'null') ? null : v
   }
 
-  const token = ref(readLS('shulepay_token'))
+  // The token itself is in an HttpOnly cookie that scripts cannot read. What is kept here is only the
+  // profile, which says that someone is signed in; the server decides whether the session is still good.
+  // A token left in localStorage by an older version is still honoured until it expires (see services/api.js).
+  const token = ref(readLS('shulepay_user') ? true : null)
   const user = ref((() => {
     try { return JSON.parse(readLS('shulepay_user')) } catch { return null }
   })())
 
-  const isAuthenticated       = computed(() => !!token.value && token.value !== 'undefined')
+  const isAuthenticated       = computed(() => !!user.value)
   const role                  = computed(() => user.value?.role ?? null)
   const permissions           = computed(() => user.value?.permissions ?? [])
   const isSuperAdmin          = computed(() => role.value === 'superadmin')
@@ -75,16 +78,16 @@ export const useAuthStore = defineStore('auth', () => {
 
   // Shared by both sign-in paths, so a 2FA sign-in leaves exactly the same state as a plain one.
   async function completeSignIn(data) {
-    const { token: t, user: u } = data ?? {}
+    const { user: u } = data ?? {}
 
-    if (!t) throw new Error(i18n.global.t('errors.invalidToken'))
+    // No token comes back in the body: the server has put it in the HttpOnly cookie.
+    if (!u) throw new Error(i18n.global.t('errors.invalidToken'))
 
-    // Persist to localStorage FIRST
-    localStorage.setItem('shulepay_token', t)
+    // A token from before the cookie change is dropped; the cookie takes over.
+    localStorage.removeItem('shulepay_token')
     localStorage.setItem('shulepay_user', JSON.stringify(u))
 
-    // Then update reactive state
-    token.value = t
+    token.value = true
     user.value = u
 
     // Force the login-selected school as active (override any stale localStorage value)
@@ -99,7 +102,7 @@ export const useAuthStore = defineStore('auth', () => {
     brandingStore.watchSchool()   // installs once; immediate watcher fires for activeSchoolId
     schoolStore.fetchSchools()
 
-    return { token: t, user: u }
+    return { user: u }
   }
 
   function logout() {

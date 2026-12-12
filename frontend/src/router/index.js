@@ -258,8 +258,9 @@ const router = createRouter({
 router.beforeEach((to, _from, next) => {
   if (!to.meta.requiresAuth) return next()
 
-  const token = localStorage.getItem('shulepay_token')
-  const valid = !!token && token !== 'undefined' && token !== 'null'
+  // Signed in = a stored profile (the token is in an HttpOnly cookie); a 401 from the server clears it.
+  const profile = localStorage.getItem('shulepay_user')
+  const valid = !!profile && profile !== 'undefined' && profile !== 'null'
   if (!valid) return next('/login')
 
   // Force password change before accessing any page

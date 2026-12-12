@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Middleware\AuthenticateFromCookie;
 use App\Http\Middleware\EnforcePasswordChange;
 use App\Http\Middleware\EnsureDashboardUnlocked;
 use App\Http\Middleware\EnsureParentOwnsStudent;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SetActiveSchool;
 use App\Http\Middleware\SetLocale;
+use App\Support\SessionCookie;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -43,6 +45,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => null);
         // Before anything renders: printed documents and validation messages
         // follow the language the user picked in the app.
+        // The HttpOnly session cookie becomes a Bearer header before anything looks at who is signed in.
+        $middleware->prependToGroup('api', AuthenticateFromCookie::class);
         $middleware->appendToGroup('api', SetLocale::class);
         $middleware->appendToGroup('api', SetActiveSchool::class);
         $middleware->appendToGroup('api', EnsureUserIsActive::class);
@@ -59,7 +63,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Always return JSON 401 for API routes — never redirect to "login"
         $exceptions->render(function (AuthenticationException $e, $request) {
             if ($request->is('api/*') || $request->expectsJson()) {
-                return response()->json(['message' => 'Unauthenticated.'], 401);
+                // A cookie that no longer matches a live token is dropped, so the browser stops sending it.
+                return response()->json(['message' => 'Unauthenticated.'], 401)->withCookie(SessionCookie::forget());
             }
         });
     })->create();

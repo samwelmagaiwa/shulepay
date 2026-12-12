@@ -2,7 +2,16 @@ import axios from 'axios'
 
 const api = axios.create({
   baseURL: '/api',
-  headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+  // The sign-in token lives in an HttpOnly cookie the browser sends by itself; scripts never see it.
+  // X-Auth-Mode asks the server for that, and X-Requested-With is what it requires on every request that
+  // changes data (a page on another site cannot add it), so it is sent on all of them.
+  withCredentials: true,
+  headers: {
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    'X-Auth-Mode': 'cookie',
+    'X-Requested-With': 'XMLHttpRequest',
+  },
   transformResponse: [
     (data) => {
       if (typeof data === 'string') {
@@ -16,8 +25,9 @@ const api = axios.create({
 })
 
 api.interceptors.request.use(config => {
-  const token = localStorage.getItem('shulepay_token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  // Only for a session that started before the cookie change; new sign-ins never store a token here.
+  const legacyToken = localStorage.getItem('shulepay_token')
+  if (legacyToken && legacyToken !== 'undefined' && legacyToken !== 'null') config.headers.Authorization = `Bearer ${legacyToken}`
 
   // Printed receipts and statements are rendered by the server, so it has to
   // know which language the user is working in.
@@ -36,7 +46,7 @@ api.interceptors.response.use(
   err => {
     // Only force-logout on 401 if this was an authenticated request
     if (err.response?.status === 401) {
-      const hadToken = !!localStorage.getItem('shulepay_token')
+      const hadToken = !!localStorage.getItem('shulepay_user')
       localStorage.removeItem('shulepay_token')
       localStorage.removeItem('shulepay_user')
       // Avoid redirect loop if already on login

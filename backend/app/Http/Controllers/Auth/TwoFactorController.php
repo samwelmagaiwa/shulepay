@@ -7,6 +7,7 @@ use App\Models\OtpCode;
 use App\Models\User;
 use App\Services\Sms\SmsService;
 use App\Services\Sms\SmsTemplates;
+use App\Support\SessionCookie;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -122,8 +123,7 @@ class TwoFactorController extends Controller
         $user->tokens()->delete();
         $token = $user->createToken('shulepay')->plainTextToken;
 
-        return response()->json([
-            'token' => $token,
+        return SessionCookie::respond($request, [
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -134,6 +134,6 @@ class TwoFactorController extends Controller
                 'accessible_school_ids' => $user->hasRole('superadmin') ? null : $user->allAccessibleSchoolIds(),
                 'must_change_password' => (bool) $user->must_change_password,
             ],
-        ]);
+        ], $token);
     }
 }

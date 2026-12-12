@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LoginHistory;
 use App\Models\School;
 use App\Models\User;
+use App\Support\SessionCookie;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -153,8 +154,7 @@ class AuthController extends Controller
             ? (int) $request->school_id
             : $user->school_id;
 
-        return response()->json([
-            'token' => $token,
+        return SessionCookie::respond($request, [
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -165,14 +165,14 @@ class AuthController extends Controller
                 'accessible_school_ids' => $user->hasRole('superadmin') ? null : $user->allAccessibleSchoolIds(),
                 'must_change_password' => (bool) $user->must_change_password,
             ],
-        ]);
+        ], $token);
     }
 
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();
 
-        return response()->json(['message' => __('You have been logged out.')]);
+        return response()->json(['message' => __('You have been logged out.')])->withCookie(SessionCookie::forget());
     }
 
     public function me(Request $request): JsonResponse
