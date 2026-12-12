@@ -225,6 +225,7 @@ export default {
     subcategories:   'Sub-categories',
     subHint:         'Split into smaller parts, e.g. Food → cooking oil, vegetables, bread.',
     subNone:         'No sub-categories yet. Expenses in this category are filed under it directly.',
+    subDescPlaceholder: 'Description (optional)',
     subPlaceholder:  'e.g. Cooking oil',
     subNameRequired: 'Sub-category name is required.',
     subSaveFailed:   'Could not save the sub-category.',

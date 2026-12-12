@@ -91,7 +91,7 @@ const subDeleteId = ref(null)         // the sub-category waiting for "delete?" 
 const subError = ref('')
 
 function resetSub() {
-  subDraft.value = { name: '', editingId: null }
+  subDraft.value = { name: '', description: '', editingId: null }
   subDeleteId.value = null
   subError.value = ''
 }
@@ -102,7 +102,7 @@ function toggleSubs(category) {
 }
 
 function editSub(sub) {
-  subDraft.value = { name: sub.name, editingId: sub.id }
+  subDraft.value = { name: sub.name, description: sub.description || '', editingId: sub.id }
   subDeleteId.value = null
   subError.value = ''
 }
@@ -113,12 +113,13 @@ const subMessage = (e, fallback) => e?.response?.data?.message
 
 async function saveSub(category) {
   const name = subDraft.value.name.trim()
+  const description = subDraft.value.description.trim() || null
   if (!name) { subError.value = t('expenseCategories.subNameRequired'); return }
   busy.value = true
   subError.value = ''
   try {
-    if (subDraft.value.editingId) await store.updateSubcategory(subDraft.value.editingId, { name })
-    else await store.createSubcategory(category.id, { name })
+    if (subDraft.value.editingId) await store.updateSubcategory(subDraft.value.editingId, { name, description })
+    else await store.createSubcategory(category.id, { name, description })
     resetSub()
     emit('changed')
   } catch (e) {
@@ -244,6 +245,7 @@ watch(() => props.visible, (open) => {
                   <div v-if="(c.subcategories || []).length" class="ec-chips">
                     <span v-for="s in c.subcategories" :key="s.id" class="ec-chip" :class="{ 'ec-chip--edit': subDraft.editingId === s.id }">
                       <span class="ec-chip-name">{{ s.name }}</span>
+                      <span v-if="s.description" class="ec-chip-desc">· {{ s.description }}</span>
                       <template v-if="subDeleteId === s.id">
                         <button type="button" class="ec-chip-btn ec-chip-btn--yes" :disabled="busy" :title="t('common.delete')" @click="removeSub(s)">✔</button>
                         <button type="button" class="ec-chip-btn" :title="t('common.cancel')" @click="subDeleteId = null">✖</button>
@@ -259,12 +261,16 @@ watch(() => props.visible, (open) => {
                     <CFormInput v-model="subDraft.name" size="sm" maxlength="150" :invalid="!!subError"
                                 :placeholder="t('expenseCategories.subPlaceholder')"
                                 @input="subError = ''" @keyup.enter="saveSub(c)" />
-                    <CButton color="primary" size="sm" :disabled="busy" @click="saveSub(c)">
-                      {{ subDraft.editingId ? t('common.save') : '+ ' + t('common.add') }}
-                    </CButton>
-                    <CButton v-if="subDraft.editingId" color="secondary" variant="outline" size="sm" @click="resetSub">
-                      {{ t('common.cancel') }}
-                    </CButton>
+                    <CFormInput v-model="subDraft.description" size="sm" maxlength="500"
+                                :placeholder="t('expenseCategories.subDescPlaceholder')" @keyup.enter="saveSub(c)" />
+                    <div class="d-flex gap-2">
+                      <CButton color="primary" size="sm" :disabled="busy" @click="saveSub(c)">
+                        {{ subDraft.editingId ? t('common.save') : '+ ' + t('common.add') }}
+                      </CButton>
+                      <CButton v-if="subDraft.editingId" color="secondary" variant="outline" size="sm" @click="resetSub">
+                        {{ t('common.cancel') }}
+                      </CButton>
+                    </div>
                   </div>
                   <div v-if="subError" class="ec-suberr">{{ subError }}</div>
                 </div>
@@ -309,7 +315,10 @@ watch(() => props.visible, (open) => {
 .ec-chip-btn { border: 0; background: transparent; padding: 0 3px; line-height: 1; cursor: pointer; font-size: .8rem; opacity: .7; }
 .ec-chip-btn:hover { opacity: 1; }
 .ec-chip-btn--yes { color: #e55353; }
-.ec-subadd { display: flex; gap: 8px; align-items: center; max-width: 460px; }
+.ec-subadd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px; align-items: center; }
+.ec-subadd :deep(.btn) { white-space: nowrap; }
+.ec-chip-desc { color: #7b8794; font-size: .75rem; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 576px) { .ec-subadd { grid-template-columns: 1fr; } }
 .ec-suberr { margin-top: 6px; font-size: .78rem; color: #e55353; }
 .ec-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--cui-tertiary-bg, #f3f4f7); }
 </style>

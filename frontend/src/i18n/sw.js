@@ -222,6 +222,7 @@ export default {
     subcategories:   'Kategoria ndogo',
     subHint:         'Gawa kuwa sehemu ndogo, mf. Chakula → mafuta ya kupikia, mboga, mikate.',
     subNone:         'Hakuna kategoria ndogo bado. Matumizi ya kategoria hii huwekwa moja kwa moja chini yake.',
+    subDescPlaceholder: 'Maelezo (si lazima)',
     subPlaceholder:  'mf. Mafuta ya kupikia',
     subNameRequired: 'Jina la kategoria ndogo linahitajika.',
     subSaveFailed:   'Imeshindwa kuhifadhi kategoria ndogo.',
