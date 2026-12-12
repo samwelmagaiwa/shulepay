@@ -5,15 +5,18 @@ namespace App\Http\Controllers\Accountant;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\ExpenseCategory;
+use App\Models\ExpenseSubcategory;
 use App\Support\SchoolScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ExpenseCategoryController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = ExpenseCategory::query();
+        // each category comes with its sub-categories (none, for most)
+        $query = ExpenseCategory::query()->with('subcategories:id,category_id,name,description');
 
         if ($school = app()->bound('active_school') ? app('active_school') : null) {
             $query->where(function ($q) use ($school) {
@@ -86,8 +89,12 @@ class ExpenseCategoryController extends Controller
         // Recorded only once the delete is certain to proceed. Previously this
         // ran first, so a delete blocked by the database still wrote an audit
         // entry claiming the category had been deleted.
-        AuditLog::record('expense_category.deleted', $expenseCategory, $expenseCategory->toArray(), []);
-        $expenseCategory->delete();
+        // A category no expense uses has no expense under its sub-categories either, so they go with it.
+        DB::transaction(function () use ($expenseCategory) {
+            AuditLog::record('expense_category.deleted', $expenseCategory, $expenseCategory->toArray(), []);
+            ExpenseSubcategory::withoutGlobalScopes()->where('category_id', $expenseCategory->id)->delete();
+            $expenseCategory->delete();
+        });
 
         return response()->json(['message' => __('Category deleted.')]);
     }

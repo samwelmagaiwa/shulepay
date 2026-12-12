@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\ExpenseCategory;
 use App\Models\ExpenseChangeRequest;
+use App\Models\ExpenseSubcategory;
 use App\Models\SchoolNotification;
 use App\Models\Vehicle;
 use App\Support\Tenant;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 class ExpenseChangeRequestController extends Controller
 {
     /** Only these columns may ever be written by an approved request. */
-    private const APPLICABLE = ['category_id', 'amount_cents', 'description', 'vendor', 'receipt_reference', 'expense_date', 'notes', 'vehicle_id', 'litres'];
+    private const APPLICABLE = ['category_id', 'amount_cents', 'description', 'vendor', 'receipt_reference', 'expense_date', 'notes', 'vehicle_id', 'litres', 'subcategory_id'];
 
     /** The owner sees every request; an accountant sees their own. */
     public function index(Request $request): JsonResponse
@@ -47,6 +48,11 @@ class ExpenseChangeRequestController extends Controller
             }
             // ...and so may the vehicle.
             if (isset($cr->changes['vehicle_id']) && ! Vehicle::whereKey($cr->changes['vehicle_id'])->where('school_id', $expense->school_id)->exists()) {
+                return false;
+            }
+            // ...and the sub-category, which must still sit under the category the expense will have.
+            if (isset($cr->changes['subcategory_id']) && ! ExpenseSubcategory::whereKey($cr->changes['subcategory_id'])
+                ->where('school_id', $expense->school_id)->where('category_id', $cr->changes['category_id'] ?? $expense->category_id)->exists()) {
                 return false;
             }
             $before = $expense->toArray();

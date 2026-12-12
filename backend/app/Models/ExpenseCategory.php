@@ -15,6 +15,12 @@ class ExpenseCategory extends Model
         return $this->belongsTo(School::class);
     }
 
+    /** The optional second level; the school scope of ExpenseSubcategory keeps each school to its own. */
+    public function subcategories(): HasMany
+    {
+        return $this->hasMany(ExpenseSubcategory::class, 'category_id')->orderBy('name');
+    }
+
     public function expenses(): HasMany
     {
         return $this->hasMany(Expense::class, 'category_id');

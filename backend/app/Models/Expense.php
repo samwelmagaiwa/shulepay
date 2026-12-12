@@ -14,7 +14,7 @@ class Expense extends Model
     protected $fillable = [
         'school_id', 'category_id', 'amount_cents', 'description', 'vendor',
         'receipt_reference', 'expense_date', 'recorded_by', 'approved_by',
-        'approved_at', 'status', 'notes', 'supplier_id', 'supplier_bill_id', 'payment_mode', 'rejection_reason', 'vehicle_id', 'litres',
+        'approved_at', 'status', 'notes', 'supplier_id', 'supplier_bill_id', 'payment_mode', 'rejection_reason', 'vehicle_id', 'subcategory_id', 'litres',
     ];
 
     protected $casts = [
@@ -48,6 +48,11 @@ class Expense extends Model
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);
+    }
+
+    public function subcategory(): BelongsTo
+    {
+        return $this->belongsTo(ExpenseSubcategory::class, 'subcategory_id');
     }
 
     public function vehicle(): BelongsTo

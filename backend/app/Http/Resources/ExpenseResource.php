@@ -15,6 +15,8 @@ class ExpenseResource extends JsonResource
             'school_name' => $this->whenLoaded('school', fn () => $this->school->name),
             'category_id' => $this->category_id,
             'category_name' => $this->whenLoaded('category', fn () => $this->category->name),
+            'subcategory_id' => $this->subcategory_id,
+            'subcategory_name' => $this->whenLoaded('subcategory', fn () => $this->subcategory?->name),
             'amount_cents' => $this->getRawOriginal('amount_cents'),
             'description' => $this->description,
             'vendor' => $this->vendor,

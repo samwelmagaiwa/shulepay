@@ -56,6 +56,25 @@ export const useExpensesStore = defineStore('expenses', () => {
     return data
   }
 
+  // Sub-categories: an optional second level under a category. They come with the categories list.
+  async function createSubcategory(categoryId, payload) {
+    const { data } = await api.post(`/expense-categories/${categoryId}/subcategories`, payload)
+    await fetchCategories()
+    return data
+  }
+
+  async function updateSubcategory(id, payload) {
+    const { data } = await api.put(`/expense-subcategories/${id}`, payload)
+    await fetchCategories()
+    return data
+  }
+
+  async function deleteSubcategory(id) {
+    const { data } = await api.delete(`/expense-subcategories/${id}`)
+    await fetchCategories()
+    return data
+  }
+
   async function createExpense(payload) {
     const { data } = await api.post('/expenses', payload)
     return data
@@ -87,5 +106,6 @@ export const useExpensesStore = defineStore('expenses', () => {
     expenses, categories, loading, error, pagination, summary,
     fetchExpenses, fetchCategories, createExpense, updateExpense, approveExpense, rejectExpense, deleteExpense,
     createCategory, updateCategory, deleteCategory,
+    createSubcategory, updateSubcategory, deleteSubcategory,
   }
 })

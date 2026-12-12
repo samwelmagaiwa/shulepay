@@ -167,7 +167,7 @@
               <span v-if="e.receipt_reference" class="ex-sub">#{{ e.receipt_reference }}</span>
             </div>
             <div class="ex-cell">{{ e.vendor || '—' }}</div>
-            <div class="ex-cell">{{ e.category_name || '—' }}</div>
+            <div class="ex-cell">{{ e.category_name || '—' }}<span v-if="e.subcategory_name" class="ex-sub"> › {{ e.subcategory_name }}</span></div>
             <div class="ex-cell ex-mono">{{ e.vehicle_plate || '—' }}</div>
             <div class="ex-cell ex-num">{{ formatLitres(e.litres) }}</div>
             <div class="ex-cell">
@@ -209,7 +209,7 @@
           <div class="xd-hero-main">
             <div class="xd-chips">
               <span class="xd-chip">#{{ viewTarget.id }}</span>
-              <span class="xd-chip">{{ viewTarget.category_name || '—' }}</span>
+              <span class="xd-chip">{{ viewTarget.category_name || '—' }}<template v-if="viewTarget.subcategory_name"> › {{ viewTarget.subcategory_name }}</template></span>
               <span class="xd-chip">📅 {{ formatDay(viewTarget.expense_date) }}</span>
             </div>
             <div class="xd-desc">{{ viewTarget.description }}</div>
@@ -320,6 +320,14 @@
               <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
             </CFormSelect>
           </CCol>
+          <!-- Only a category that has sub-categories asks for one, and it stays optional. -->
+          <CCol v-if="subcategoryOptions.length" xs="12" sm="6">
+            <label class="form-label fw-semibold">{{ t('expensex.sub.label') }} <span class="text-muted small">({{ t('common.optional') }})</span></label>
+            <CFormSelect v-model="addForm.subcategory_id">
+              <option value="">— {{ t('expensex.sub.none') }} —</option>
+              <option v-for="s in subcategoryOptions" :key="s.id" :value="s.id">{{ s.name }}</option>
+            </CFormSelect>
+          </CCol>
           <!-- A fuel expense says which vehicle took the fuel: the Fuel tab of Transport reads it from here. -->
           <CCol v-if="isFuelCategory" xs="12" sm="6">
             <label class="form-label fw-semibold">{{ t('expensex.vehicle.label') }} <span class="text-danger">*</span></label>
@@ -425,7 +433,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useExpensesStore } from '@/stores/expenses'
 import { useAuthStore } from '@/stores/auth'
@@ -531,7 +539,7 @@ const saving = ref(false)
 const addError = ref('')
 const editingId = ref(null)
 const today = new Date().toISOString().slice(0, 10)
-const blankForm = () => ({ description: '', category_id: '', amount: '', vendor_name: '', supplier_id: '', expense_date: today, receipt_reference: '', notes: '', reason: '', vehicle_id: '', litres: '' })
+const blankForm = () => ({ description: '', category_id: '', amount: '', vendor_name: '', supplier_id: '', expense_date: today, receipt_reference: '', notes: '', reason: '', vehicle_id: '', subcategory_id: '', litres: '' })
 const addForm = ref(blankForm())
 
 // ── fuel expenses: the vehicle that took the fuel (same name rule as the server: Fuel, Fuels, Mafuta) ──
@@ -540,6 +548,10 @@ const schoolStore = useSchoolStore()
 const vehicles = ref([])
 const vehicleMissing = ref(false)
 // the select hands back its value as text ("5"), the category ids are numbers: compare them as text
+const selectedCategory = computed(() => categories.value.find(c => String(c.id) === String(addForm.value.category_id)))
+const subcategoryOptions = computed(() => selectedCategory.value?.subcategories || [])
+// a sub-category belongs to one category: leaving that category drops it
+watch(() => addForm.value.category_id, () => { addForm.value.subcategory_id = '' })
 const isFuelCategory = computed(() => FUEL_NAME.test(categories.value.find(c => String(c.id) === String(addForm.value.category_id))?.name || ''))
 async function loadVehicles() {
   vehicleMissing.value = false
@@ -592,6 +604,8 @@ function openEditModal(e) {
     vehicle_id: e.vehicle_id || '',
     litres: e.litres ?? '',
   }
+  // the category watcher clears the sub-category on the tick after this assignment; set it after that
+  nextTick(() => { addForm.value.subcategory_id = e.subcategory_id || '' })
   addError.value = ''
   loadVehicles()
   showAddModal.value = true
@@ -617,6 +631,7 @@ async function submitExpense() {
     receipt_reference: addForm.value.receipt_reference || null,
     notes: addForm.value.notes || null,
     vehicle_id: isFuelCategory.value ? addForm.value.vehicle_id : null,
+    subcategory_id: addForm.value.subcategory_id || null,
     litres: isFuelCategory.value ? litresValue.value : null,
   }
   try {
@@ -707,7 +722,7 @@ const printColumns = computed(() => [
   { label: t('expenses.description'), value: r => r.description },
   { label: t('expensex.col.receipt'), value: r => r.receipt_reference },
   { label: t('expenses.vendor'), value: r => r.vendor },
-  { label: t('expenses.category'), value: r => r.category_name },
+  { label: t('expenses.category'), value: r => (r.subcategory_name ? `${r.category_name} › ${r.subcategory_name}` : r.category_name) },
   { label: t('expensex.col.vehicle'), value: r => r.vehicle_plate },
   { label: t('expensex.col.litres'), value: r => (r.litres ? formatLitres(r.litres) : ''), align: 'end' },
   { label: t('expensex.col.mode'), value: r => (r.payment_mode === 'credit' ? t('expensex.mode.credit') : t('expensex.mode.paid')) },

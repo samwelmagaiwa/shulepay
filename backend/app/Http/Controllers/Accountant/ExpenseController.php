@@ -11,6 +11,7 @@ use App\Models\ExpenseChangeRequest;
 use App\Models\Refund;
 use App\Models\SchoolNotification;
 use App\Services\Budget\BudgetActuals;
+use App\Services\Expenses\ExpenseSubcategoryService;
 use App\Services\Suppliers\SupplierSetup;
 use App\Services\Transport\FuelExpenseService;
 use App\Support\Tenant;
@@ -22,7 +23,7 @@ use Illuminate\Validation\Rules\Exists;
 
 class ExpenseController extends Controller
 {
-    public function __construct(private readonly FuelExpenseService $fuel) {}
+    public function __construct(private readonly FuelExpenseService $fuel, private readonly ExpenseSubcategoryService $subcategories) {}
 
     /** The filters of the list, applied to any query (the list itself and its totals). */
     private function filtered(Request $request, $query, bool $withDates = true)
@@ -32,6 +33,7 @@ class ExpenseController extends Controller
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
             ->when($request->filled('payment_mode'), fn ($q) => $q->where('payment_mode', $request->payment_mode))
             ->when($request->filled('supplier_id'), fn ($q) => $q->where('supplier_id', $request->supplier_id))
+            ->when($request->filled('subcategory_id'), fn ($q) => $q->where('subcategory_id', (int) $request->subcategory_id))
             ->when($request->filled('vehicle_id'), fn ($q) => $q->where('vehicle_id', (int) $request->vehicle_id))
             ->when($withDates && $request->filled('date_from'), fn ($q) => $q->where('expense_date', '>=', $request->date_from))
             ->when($withDates && $request->filled('date_to'), fn ($q) => $q->where('expense_date', '<=', $request->date_to))
@@ -46,7 +48,7 @@ class ExpenseController extends Controller
     {
         $request->validate(['per_page' => 'nullable|integer|min:5|max:500']);
 
-        $query = $this->filtered($request, Expense::with(['school', 'category', 'recorder', 'approver', 'supplier:id,name,code', 'supplierBill:id,bill_number,status', 'vehicle:id,plate_number,make,model'])
+        $query = $this->filtered($request, Expense::with(['school', 'category', 'recorder', 'approver', 'supplier:id,name,code', 'supplierBill:id,bill_number,status', 'vehicle:id,plate_number,make,model', 'subcategory:id,name'])
             ->latest('expense_date')->latest('id'));
 
         // Totals of everything the filters match (not just the page on screen): what was spent, what waits, what is owed.
@@ -87,9 +89,11 @@ class ExpenseController extends Controller
             'expense_date' => 'required|date|before_or_equal:today',
             'notes' => 'nullable|string',
             'vehicle_id' => 'nullable|integer',
+            'subcategory_id' => 'nullable|integer',
             'litres' => 'nullable|numeric|min:0.01|max:99999',
         ], ['expense_date.before_or_equal' => __('messages.expense_date_future')]);
 
+        $data = $this->subcategories->settle($data, null, null, Tenant::school()?->id);
         $data = $this->fuel->settle($data);
         $data['recorded_by'] = Tenant::actorId();
         // The owner is the one who approves, so what the owner records needs no second signature;
@@ -109,12 +113,12 @@ class ExpenseController extends Controller
         $expense = Expense::create($data);
         AuditLog::record('expense.created', $expense, [], $data);
 
-        return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'vehicle:id,plate_number,make,model'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)], 201);
+        return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'vehicle:id,plate_number,make,model', 'subcategory:id,name'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)], 201);
     }
 
     public function show(Expense $expense): JsonResponse
     {
-        return response()->json(new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number,make,model'])));
+        return response()->json(new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number,make,model', 'subcategory:id,name'])));
     }
 
     public function update(Request $request, Expense $expense): JsonResponse
@@ -138,9 +142,11 @@ class ExpenseController extends Controller
             'expense_date' => 'sometimes|required|date|before_or_equal:today',
             'notes' => 'nullable|string',
             'vehicle_id' => 'nullable|integer',
+            'subcategory_id' => 'nullable|integer',
             'litres' => 'nullable|numeric|min:0.01|max:99999',
         ], ['expense_date.before_or_equal' => __('messages.expense_date_future')]);
 
+        $data = $this->subcategories->settle($data, $expense->category_id, $expense->subcategory_id, $expense->school_id);
         $data = $this->fuel->settle($data, $expense->category_id, $expense->vehicle_id, $expense->school_id, $expense->litres);
 
         if ($link = SupplierSetup::linkFrom($request)) {
@@ -152,16 +158,19 @@ class ExpenseController extends Controller
         $expense->update($data);
         AuditLog::record('expense.updated', $expense, $before, $data);
 
-        return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number,make,model'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)]);
+        return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number,make,model', 'subcategory:id,name'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)]);
     }
 
     /** A category must belong to this school: a bare `exists` rule ignores the tenant scope. */
     private function categoryRule(): Exists
     {
-        return Rule::exists('expense_categories', 'id')->where('school_id', Tenant::school()?->id);
+        $schoolId = Tenant::school()?->id;
+
+        // a school's own categories, plus the shared ones (no school) every school may use
+        return Rule::exists('expense_categories', 'id')->where(fn ($q) => $q->whereNull('school_id')->orWhere('school_id', $schoolId));
     }
 
-    private const CHANGEABLE = ['category_id', 'amount_cents', 'description', 'vendor', 'receipt_reference', 'expense_date', 'notes', 'vehicle_id', 'litres'];
+    private const CHANGEABLE = ['category_id', 'amount_cents', 'description', 'vendor', 'receipt_reference', 'expense_date', 'notes', 'vehicle_id', 'litres', 'subcategory_id'];
 
     /** The accountant's edit of an approved expense: stored as a request, the expense itself is untouched. */
     private function requestChange(Request $request, Expense $expense): JsonResponse
@@ -175,6 +184,7 @@ class ExpenseController extends Controller
             'expense_date' => 'sometimes|required|date|before_or_equal:today',
             'notes' => 'nullable|string',
             'vehicle_id' => 'nullable|integer',
+            'subcategory_id' => 'nullable|integer',
             'litres' => 'nullable|numeric|min:0.01|max:99999',
             'reason' => 'required|string|min:5|max:500',
         ], [
@@ -183,6 +193,7 @@ class ExpenseController extends Controller
             'expense_date.before_or_equal' => __('messages.expense_date_future'),
         ]);
 
+        $data = $this->subcategories->settle($data, $expense->category_id, $expense->subcategory_id, $expense->school_id);
         $data = $this->fuel->settle($data, $expense->category_id, $expense->vehicle_id, $expense->school_id, $expense->litres);
 
         if (ExpenseChangeRequest::where('expense_id', $expense->id)->where('status', 'pending')->exists()) {
@@ -279,7 +290,7 @@ class ExpenseController extends Controller
         $expense->update(['status' => 'rejected', 'approved_by' => Tenant::actorId(), 'approved_at' => now(), 'rejection_reason' => trim($data['reason'])]);
         AuditLog::record('expense.rejected', $expense, $before, ['status' => 'rejected', 'reason' => $data['reason']]);
 
-        return response()->json(new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number,make,model'])));
+        return response()->json(new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number,make,model', 'subcategory:id,name'])));
     }
 
     public function approve(Expense $expense): JsonResponse
@@ -296,6 +307,6 @@ class ExpenseController extends Controller
         ]);
         AuditLog::record('expense.approved', $expense, $before, ['status' => 'approved']);
 
-        return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number,make,model'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)]);
+        return response()->json((new ExpenseResource($expense->load(['school', 'category', 'recorder', 'approver', 'vehicle:id,plate_number,make,model', 'subcategory:id,name'])))->resolve() + ['budget_warning' => app(BudgetActuals::class)->warningFor($expense)]);
     }
 }

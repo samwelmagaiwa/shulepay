@@ -48,6 +48,7 @@ export default {
     formNote: 'Matumizi haya tayari yameidhinishwa. Mabadiliko yako yanatumwa kwa mmiliki na yanatumika tu akiidhinisha.',
     reasonShort: 'Eleza kwa nini yabadilishwe (angalau herufi 5).',
   },
+  sub: { label: 'Kategoria ndogo', none: 'Hakuna kategoria ndogo' },
   vehicle: {
     label: 'Gari (namba ya usajili)',
     select: 'Chagua gari',

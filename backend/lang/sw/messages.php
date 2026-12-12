@@ -171,4 +171,10 @@ return [
     'payment_exceeds_balance' => 'Kiasi hiki ni zaidi ya salio linalodaiwa kwenye ankara (TZS :balance).',
     'expense_vehicle_invalid' => 'Gari hilo halijasajiliwa kwenye shule hii. Lisajili kwanza kwenye Usafiri.',
     'expense_school_required' => 'Chagua shule (juu kulia) kabla ya kurekodi matumizi ya mafuta, ili gari lilinganishwe nayo.',
+    'expense_subcategory_invalid' => 'Chagua kategoria ndogo inayomilikiwa na kategoria uliyochagua.',
+    'expense_subcategory_in_use' => 'Kategoria ndogo hii inatumika na matumizi :count na haiwezi kufutwa. Hamisha matumizi hayo kwanza.',
+    'expense_subcategory_deleted' => 'Kategoria ndogo imefutwa.',
+    'expense_subcategory_name_required' => 'Jina la kategoria ndogo linahitajika.',
+    'expense_subcategory_name_taken' => '":name" tayari ipo chini ya kategoria hii.',
+    'expense_subcategory_school_required' => 'Chagua shule (juu kulia) kabla ya kuongeza kategoria ndogo.',
 ];

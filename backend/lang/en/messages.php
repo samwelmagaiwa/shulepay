@@ -171,4 +171,10 @@ return [
     'payment_exceeds_balance' => 'This is more than the balance still due on the invoice (TZS :balance).',
     'expense_vehicle_invalid' => 'That vehicle is not registered in this school. Register it under Transport first.',
     'expense_school_required' => 'Choose a school (top right) before recording a fuel expense, so the vehicle can be matched to it.',
+    'expense_subcategory_invalid' => 'Choose a sub-category that belongs to the selected category.',
+    'expense_subcategory_in_use' => 'This sub-category is used by :count expense(s) and cannot be deleted. Re-file those expenses first.',
+    'expense_subcategory_deleted' => 'Sub-category deleted.',
+    'expense_subcategory_name_required' => 'The sub-category name is required.',
+    'expense_subcategory_name_taken' => '":name" already exists under this category.',
+    'expense_subcategory_school_required' => 'Choose a school (top right) before adding a sub-category.',
 ];

@@ -84,8 +84,68 @@ async function remove() {
   }
 }
 
+// ── Sub-categories: optional, opened per category ──
+const expanded = ref(null)            // id of the category whose sub-categories are open
+const subDraft = ref({ name: '', editingId: null })
+const subDeleteId = ref(null)         // the sub-category waiting for "delete?" to be confirmed
+const subError = ref('')
+
+function resetSub() {
+  subDraft.value = { name: '', editingId: null }
+  subDeleteId.value = null
+  subError.value = ''
+}
+
+function toggleSubs(category) {
+  expanded.value = expanded.value === category.id ? null : category.id
+  resetSub()
+}
+
+function editSub(sub) {
+  subDraft.value = { name: sub.name, editingId: sub.id }
+  subDeleteId.value = null
+  subError.value = ''
+}
+
+const subMessage = (e, fallback) => e?.response?.data?.message
+  || Object.values(e?.response?.data?.errors || {})[0]?.[0]
+  || fallback
+
+async function saveSub(category) {
+  const name = subDraft.value.name.trim()
+  if (!name) { subError.value = t('expenseCategories.subNameRequired'); return }
+  busy.value = true
+  subError.value = ''
+  try {
+    if (subDraft.value.editingId) await store.updateSubcategory(subDraft.value.editingId, { name })
+    else await store.createSubcategory(category.id, { name })
+    resetSub()
+    emit('changed')
+  } catch (e) {
+    subError.value = subMessage(e, t('expenseCategories.subSaveFailed'))
+  } finally {
+    busy.value = false
+  }
+}
+
+async function removeSub(sub) {
+  busy.value = true
+  subError.value = ''
+  try {
+    await store.deleteSubcategory(sub.id)
+    resetSub()
+    emit('changed')
+  } catch (e) {
+    // one already used by an expense cannot go; the server says how many
+    subError.value = subMessage(e, t('expenseCategories.subDeleteFailed'))
+    subDeleteId.value = null
+  } finally {
+    busy.value = false
+  }
+}
+
 watch(() => props.visible, (open) => {
-  if (open) { reset(); store.fetchCategories() }
+  if (open) { reset(); expanded.value = null; resetSub(); store.fetchCategories() }
 })
 </script>
 
@@ -149,23 +209,67 @@ watch(() => props.visible, (open) => {
             <CTableHeaderCell>{{ t('expenseCategories.name') }}</CTableHeaderCell>
             <CTableHeaderCell>{{ t('expenseCategories.type') }}</CTableHeaderCell>
             <CTableHeaderCell>{{ t('expenseCategories.description') }}</CTableHeaderCell>
+            <CTableHeaderCell>{{ t('expenseCategories.subcategories') }}</CTableHeaderCell>
             <CTableHeaderCell class="text-end" style="width:1%">{{ t('common.actions') }}</CTableHeaderCell>
           </CTableRow>
         </CTableHead>
         <CTableBody>
-          <CTableRow v-for="c in store.categories" :key="c.id">
-            <CTableDataCell class="fw-semibold">{{ c.name }}</CTableDataCell>
-            <CTableDataCell>
-              <CBadge color="secondary" shape="rounded-pill">
-                {{ t('expenseCategories.types.' + (c.type || 'other')) }}
-              </CBadge>
-            </CTableDataCell>
-            <CTableDataCell class="text-muted">{{ c.description || '—' }}</CTableDataCell>
-            <CTableDataCell class="text-end text-nowrap">
-              <CButton size="sm" color="secondary" variant="ghost" @click="edit(c)">✏️</CButton>
-              <CButton size="sm" color="danger" variant="ghost" @click="deleteTarget = c">🗑️</CButton>
-            </CTableDataCell>
-          </CTableRow>
+          <template v-for="c in store.categories" :key="c.id">
+            <CTableRow>
+              <CTableDataCell class="fw-semibold">{{ c.name }}</CTableDataCell>
+              <CTableDataCell>
+                <CBadge color="secondary" shape="rounded-pill">
+                  {{ t('expenseCategories.types.' + (c.type || 'other')) }}
+                </CBadge>
+              </CTableDataCell>
+              <CTableDataCell class="text-muted">{{ c.description || '—' }}</CTableDataCell>
+              <CTableDataCell>
+                <CButton size="sm" color="primary" variant="outline" @click="toggleSubs(c)">
+                  {{ expanded === c.id ? '▾' : '▸' }} {{ t('expenseCategories.subcategories') }}
+                  <CBadge color="primary" shape="rounded-pill" class="ms-1">{{ (c.subcategories || []).length }}</CBadge>
+                </CButton>
+              </CTableDataCell>
+              <CTableDataCell class="text-end text-nowrap">
+                <CButton size="sm" color="secondary" variant="ghost" @click="edit(c)">✏️</CButton>
+                <CButton size="sm" color="danger" variant="ghost" @click="deleteTarget = c">🗑️</CButton>
+              </CTableDataCell>
+            </CTableRow>
+
+            <!-- The sub-categories of this category (optional: most categories have none) -->
+            <CTableRow v-if="expanded === c.id" class="ec-subrow">
+              <CTableDataCell colspan="5">
+                <div class="small text-muted mb-2">{{ t('expenseCategories.subHint', { name: c.name }) }}</div>
+                <CAlert v-if="subError" color="danger" class="py-1 small mb-2">{{ subError }}</CAlert>
+
+                <div v-if="!(c.subcategories || []).length" class="small text-muted mb-2">{{ t('expenseCategories.subNone') }}</div>
+                <div v-else class="d-flex flex-wrap gap-2 mb-2">
+                  <span v-for="s in c.subcategories" :key="s.id" class="ec-chip">
+                    <span class="fw-semibold">{{ s.name }}</span>
+                    <template v-if="subDeleteId === s.id">
+                      <span class="text-danger ms-1">{{ t('expenseCategories.subConfirm') }}</span>
+                      <button type="button" class="ec-chip-btn text-danger" :disabled="busy" @click="removeSub(s)">✔</button>
+                      <button type="button" class="ec-chip-btn" @click="subDeleteId = null">✖</button>
+                    </template>
+                    <template v-else>
+                      <button type="button" class="ec-chip-btn" :title="t('common.edit')" @click="editSub(s)">✏️</button>
+                      <button type="button" class="ec-chip-btn" :title="t('common.delete')" @click="subDeleteId = s.id">🗑️</button>
+                    </template>
+                  </span>
+                </div>
+
+                <div class="d-flex gap-2 align-items-center">
+                  <CFormInput v-model="subDraft.name" size="sm" maxlength="150" style="max-width:320px"
+                              :placeholder="t('expenseCategories.subPlaceholder')" @keyup.enter="saveSub(c)" />
+                  <CButton color="primary" size="sm" :disabled="busy" @click="saveSub(c)">
+                    {{ subDraft.editingId ? t('common.save') : t('common.add') }}
+                  </CButton>
+                  <CButton v-if="subDraft.editingId" color="secondary" variant="outline" size="sm" @click="resetSub">
+                    {{ t('common.cancel') }}
+                  </CButton>
+                </div>
+              </CTableDataCell>
+            </CTableRow>
+          </template>
         </CTableBody>
       </CTable>
       </div>
@@ -194,5 +298,8 @@ watch(() => props.visible, (open) => {
 
 <style scoped>
 .ec-scroll { max-height: min(50vh, 420px); overflow: auto; }
+.ec-subrow > td { background: var(--cui-tertiary-bg, #f6f8fb); }
+.ec-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px; border: 1px solid #c8d3e0; border-radius: 999px; background: #fff; font-size: .8rem; }
+.ec-chip-btn { border: 0; background: transparent; padding: 0 3px; line-height: 1; cursor: pointer; }
 .ec-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--cui-tertiary-bg, #f3f4f7); }
 </style>

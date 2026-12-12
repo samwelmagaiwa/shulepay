@@ -48,6 +48,7 @@ export default {
     formNote: 'This expense is already approved. Your change is sent to the owner and applies only when approved.',
     reasonShort: 'Say why it must change (at least 5 characters).',
   },
+  sub: { label: 'Sub-category', none: 'No sub-category' },
   vehicle: {
     label: 'Vehicle (plate number)',
     select: 'Select vehicle',

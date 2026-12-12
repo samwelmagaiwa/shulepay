@@ -9,6 +9,7 @@ use App\Http\Controllers\Accountant\EmployeeController;
 use App\Http\Controllers\Accountant\ExpenseCategoryController;
 use App\Http\Controllers\Accountant\ExpenseChangeRequestController;
 use App\Http\Controllers\Accountant\ExpenseController;
+use App\Http\Controllers\Accountant\ExpenseSubcategoryController;
 use App\Http\Controllers\Accountant\FeeStructureController;
 use App\Http\Controllers\Accountant\GoodsReceiptController;
 use App\Http\Controllers\Accountant\GuardianController;
@@ -374,6 +375,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Expense Categories
         Route::apiResource('expense-categories', ExpenseCategoryController::class)->except(['show']);
+        // Optional second level under a category
+        Route::post('expense-categories/{expenseCategory}/subcategories', [ExpenseSubcategoryController::class, 'store']);
+        Route::put('expense-subcategories/{subcategory}', [ExpenseSubcategoryController::class, 'update']);
+        Route::delete('expense-subcategories/{subcategory}', [ExpenseSubcategoryController::class, 'destroy']);
 
         // Expenses
         Route::apiResource('expenses', ExpenseController::class);
