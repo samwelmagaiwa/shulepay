@@ -2245,6 +2245,8 @@ export default {
     selectItem:       'Select item',
     inStock:          'in stock',
     noStock:          'No items available in stock',
+    addStock:         'Add stationery stock',
+    stockHint:        'Teachers can only request items that are in stock. Register stationery under Inventory > Stock (Add Item), then requests will appear here.',
     given:            'given',
     requested:        'Requested',
     qtyToGive:        'Quantity to provide',

@@ -10,7 +10,16 @@
     </CAlert>
     <CAlert v-if="error" color="danger" dismissible class="xg-alert" @close="error=''">{{ error }}</CAlert>
 
+    <!-- Requests are only the inbox: the stock itself is registered in Inventory, so say so and link to it. -->
+    <CAlert v-if="!loading && !requests.length" color="info" class="xg-alert small d-flex flex-wrap align-items-center gap-2">
+      <span>{{ t('stationary.stockHint') }}</span>
+      <CButton color="primary" size="sm" @click="router.push('/inventory')">📦 {{ t('stationary.addStock') }}</CButton>
+    </CAlert>
+
     <XBar :meta="{}" no-per-page :total="filtered.length">
+      <template #actions>
+        <CButton color="success" size="sm" variant="outline" @click="router.push('/inventory')">📦 {{ t('stationary.addStock') }}</CButton>
+      </template>
       <template #toolbar>
         <button v-for="tab in tabs" :key="tab.value" class="xg-tb-btn" :class="{ 'is-active': activeTab === tab.value }" @click="activeTab = tab.value">
           {{ tab.label }}<span v-if="tab.count"> ({{ tab.count }})</span>
@@ -80,6 +89,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import api from '@/services/api'
 import XStats from '@/components/XStats.vue'
@@ -88,6 +98,7 @@ import XGrid from '@/components/XGrid.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
+const router = useRouter()
 const auth = useAuthStore()
 
 const requests = ref([])

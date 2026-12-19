@@ -2234,6 +2234,8 @@ export default {
     selectItem:       'Chagua kifaa',
     inStock:          'kilichobaki',
     noStock:          'Hakuna vifaa vinavyopatikana',
+    addStock:         'Ongeza vifaa vya stationery',
+    stockHint:        'Walimu wanaweza kuomba vifaa vilivyopo stoo tu. Sajili vifaa kupitia Inventory > Stock (Add Item), kisha maombi yataonekana hapa.',
     given:            'vimetolewa',
     requested:        'Vilivyoombwa',
     qtyToGive:        'Idadi ya kutoa',
