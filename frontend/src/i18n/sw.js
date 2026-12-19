@@ -2406,6 +2406,7 @@ export default {
     action_dispose: 'kutupa',
     action_activate: 'kuamilisha',
     restrict_edit: '🔒 zuia kuhariri',
+    restrict_view: '🔒 zuia kuingia',
     restrictedHint: 'Ikichaguliwa, jukumu hili haliwezi kuhariri — kitufe kinaonekana lakini kimezimwa.',
   },
   userMgmt: {

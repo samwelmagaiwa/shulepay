@@ -236,8 +236,8 @@ const routes = [
       { path: 'mitihani/:id/alama', name: 'ExamMarks', component: () => import('@/views/exams/MarksEntryView.vue'), meta: { requiresAuth: true, roles: EXAM_STAFF } },
       { path: 'mitihani/:id/matokeo', name: 'ExamResults', component: () => import('@/views/exams/ExamResultsView.vue'), meta: { requiresAuth: true, roles: EXAM_STAFF } },
       { path: 'my-payslips', name: 'MyPayslips', component: () => import('@/views/payroll/MyPayslipsView.vue'), meta: { requiresAuth: true, roles: ['teacher_pri', 'teacher_sec', 'head_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'accountant', 'owner'] } },
-      { path: 'mahudhurio/historia', name: 'MahudhurioHistoria', component: () => import('@/views/mahudhurio/AttendanceHistoryView.vue'), meta: { requiresAuth: true, roles: ['teacher', 'teacher_pri', 'teacher_sec', 'head_teacher', 'academic_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'accountant', 'owner', 'superadmin'] } },
-      { path: 'mahudhurio', name: 'Mahudhurio', component: () => import('@/views/mahudhurio/MahudhurioView.vue'), meta: { requiresAuth: true, roles: ['teacher', 'teacher_pri', 'teacher_sec', 'head_teacher', 'academic_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'owner', 'superadmin'] } },
+      { path: 'mahudhurio/historia', name: 'MahudhurioHistoria', component: () => import('@/views/mahudhurio/AttendanceHistoryView.vue'), meta: { requiresAuth: true, unlessRestricted: 'attendance.view_restricted', roles: ['teacher', 'teacher_pri', 'teacher_sec', 'head_teacher', 'academic_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'accountant', 'owner', 'superadmin'] } },
+      { path: 'mahudhurio', name: 'Mahudhurio', component: () => import('@/views/mahudhurio/MahudhurioView.vue'), meta: { requiresAuth: true, unlessRestricted: 'attendance.view_restricted', roles: ['teacher', 'teacher_pri', 'teacher_sec', 'head_teacher', 'academic_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'owner', 'superadmin'] } },
       { path: 'ai', name: 'ShuleAI', component: () => import('@/views/ai/AiChatView.vue'), meta: { requiresAuth: true, roles: ['teacher', 'teacher_pri', 'teacher_sec', 'head_teacher', 'academic_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'accountant', 'owner', 'superadmin'] } },
     { path: 'arifa', name: 'Arifa', component: () => import('@/views/arifa/ArifaView.vue'), meta: { requiresAuth: true } },
       // Profile
@@ -271,6 +271,15 @@ router.beforeEach((to, _from, next) => {
       return next('/change-password')
     }
   } catch { }
+
+  // A *_restricted permission switched on in the access screen closes the page, even by typing its address.
+  if (to.meta.unlessRestricted) {
+    try {
+      const raw = localStorage.getItem('shulepay_user')
+      const user = raw ? JSON.parse(raw) : null
+      if (user?.role !== 'superadmin' && user?.permissions?.includes(to.meta.unlessRestricted)) return next('/dashibodi')
+    } catch { }
+  }
 
   if (to.meta.roles) {
     try {

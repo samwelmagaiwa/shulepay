@@ -37,7 +37,7 @@ class RolePermissionController extends Controller
             'Suppliers' => ['suppliers.view', 'suppliers.create', 'suppliers.edit', 'suppliers.delete'],
             'Assets' => ['assets.view', 'assets.create', 'assets.edit', 'assets.delete', 'assets.dispose'],
             'Budgets' => ['budgets.view', 'budgets.create', 'budgets.edit', 'budgets.delete', 'budgets.activate'],
-            'Attendance' => ['attendance.view', 'attendance.mark'],
+            'Attendance' => ['attendance.view', 'attendance.mark', 'attendance.view_restricted'],
             'Transport' => ['transport.view', 'transport.manage'],
             'Inventory' => ['inventory.view', 'inventory.manage', 'inventory.adjustment'],
             'Reports' => ['reports.view', 'reports.export'],

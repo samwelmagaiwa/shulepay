@@ -2417,6 +2417,7 @@ export default {
     action_dispose: 'dispose',
     action_activate: 'activate',
     restrict_edit: '🔒 restrict editing',
+    restrict_view: '🔒 restrict access',
     restrictedHint: 'When ticked, this role cannot edit — the button is shown but disabled.',
   },
   userMgmt: {

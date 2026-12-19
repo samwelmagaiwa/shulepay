@@ -177,4 +177,5 @@ return [
     'expense_subcategory_name_required' => 'Jina la kategoria ndogo linahitajika.',
     'expense_subcategory_name_taken' => '":name" tayari ipo chini ya kategoria hii.',
     'expense_subcategory_school_required' => 'Chagua shule (juu kulia) kabla ya kuongeza kategoria ndogo.',
+    'access_restricted' => 'Sehemu hii ya mfumo imezimwa kwa nafasi yako.',
 ];

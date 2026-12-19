@@ -46,6 +46,9 @@ if (typeof window !== 'undefined') {
 // belong to them, not by an active school. /api/schools still returns every active
 // school to any authenticated user, so without this a parent would be offered a
 // switcher that does nothing for them.
+// The superadmin can switch attendance off for a role or a user on the access screen (a *_restricted permission).
+const attendanceRestricted = computed(() => auth.isRestricted('attendance.view_restricted'))
+
 const showSchoolSwitcher = computed(
   () => schoolStore.schools.length > 1 && !auth.isParent,
 )
@@ -130,8 +133,8 @@ function go(path) {
         <!-- School Life: everyone except parent -->
         <template v-if="!auth.isParent">
           <div class="text-muted small fw-bold px-2 mt-2 mb-1 text-uppercase" style="font-size:.65rem; letter-spacing:.05em;">{{ t('nav.schoolLife') }}</div>
-          <RouterLink class="btn btn-ghost-secondary text-start" to="/mahudhurio" @click="mobileNavOpen=false">📋 {{ t('nav.attendance') }}</RouterLink>
-          <RouterLink class="btn btn-ghost-secondary text-start" to="/mahudhurio/historia" @click="mobileNavOpen=false">📈 {{ t('nav.attendanceHistory') }}</RouterLink>
+          <RouterLink v-if="!attendanceRestricted" class="btn btn-ghost-secondary text-start" to="/mahudhurio" @click="mobileNavOpen=false">📋 {{ t('nav.attendance') }}</RouterLink>
+          <RouterLink v-if="!attendanceRestricted" class="btn btn-ghost-secondary text-start" to="/mahudhurio/historia" @click="mobileNavOpen=false">📈 {{ t('nav.attendanceHistory') }}</RouterLink>
           <RouterLink v-if="!auth.isParent && !auth.isSuperAdmin" class="btn btn-ghost-secondary text-start" to="/my-payslips" @click="mobileNavOpen=false">💵 {{ t('ui.appHeader.myPayslips') }}</RouterLink>
           <RouterLink v-if="showExams" class="btn btn-ghost-secondary text-start" to="/mitihani" @click="mobileNavOpen=false">📝 {{ t('nav.exams') }}</RouterLink>
           <RouterLink v-if="!auth.isTeacher" class="btn btn-ghost-secondary text-start" to="/usafiri" @click="mobileNavOpen=false">🚌 {{ t('nav.transport') }}</RouterLink>
@@ -307,10 +310,10 @@ function go(path) {
             {{ t('nav.schoolLife') }}
           </CDropdownToggle>
           <CDropdownMenu style="min-width:220px; border-radius:12px; border:none; box-shadow:0 8px 24px rgba(0,0,0,.12);">
-            <CDropdownItem @click="router.push('/mahudhurio')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/mahudhurio') }">
+            <CDropdownItem v-if="!attendanceRestricted" @click="router.push('/mahudhurio')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/mahudhurio') }">
               📋 {{ t('nav.attendance') }}
             </CDropdownItem>
-            <CDropdownItem @click="router.push('/mahudhurio/historia')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/mahudhurio/historia') }">
+            <CDropdownItem v-if="!attendanceRestricted" @click="router.push('/mahudhurio/historia')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/mahudhurio/historia') }">
               📈 {{ t('nav.attendanceHistory') }}
             </CDropdownItem>
             <CDropdownItem v-if="!auth.isParent && !auth.isSuperAdmin" @click="router.push('/my-payslips')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/my-payslips') }">

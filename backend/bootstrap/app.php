@@ -3,6 +3,7 @@
 use App\Http\Middleware\AuthenticateFromCookie;
 use App\Http\Middleware\EnforcePasswordChange;
 use App\Http\Middleware\EnsureDashboardUnlocked;
+use App\Http\Middleware\EnsureNotRestricted;
 use App\Http\Middleware\EnsureParentOwnsStudent;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SetActiveSchool;
@@ -55,6 +56,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
+            'not_restricted' => EnsureNotRestricted::class,
             'parent.owns_student' => EnsureParentOwnsStudent::class,
             'dashboard.unlocked' => EnsureDashboardUnlocked::class,
         ]);

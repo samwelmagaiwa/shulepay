@@ -177,4 +177,5 @@ return [
     'expense_subcategory_name_required' => 'The sub-category name is required.',
     'expense_subcategory_name_taken' => '":name" already exists under this category.',
     'expense_subcategory_school_required' => 'Choose a school (top right) before adding a sub-category.',
+    'access_restricted' => 'This part of the system is switched off for your role.',
 ];

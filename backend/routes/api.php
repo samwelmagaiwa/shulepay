@@ -163,7 +163,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->post('ai/chat', [AiChatController::class, 'chat']);
 
     // Attendance history — read-only, for everyone who takes or oversees registers (teaching + finance staff).
-    Route::middleware('role:'.UserRole::guard(UserRole::attendanceMarkers()))->prefix('attendance/history')->group(function () {
+    Route::middleware(['role:'.UserRole::guard(UserRole::attendanceMarkers()), 'not_restricted:attendance.view_restricted'])->prefix('attendance/history')->group(function () {
         Route::get('/', [AttendanceHistoryController::class, 'index']);
         Route::get('pupils', [AttendanceHistoryController::class, 'pupils']);
         Route::get('absentees', [AttendanceHistoryController::class, 'absentees']);
@@ -239,7 +239,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Teaching staff — attendance + notifications
     // All roles that can mark or view attendance (teaching staff + finance staff)
-    Route::middleware('role:'.UserRole::guard(UserRole::teachingStaff()))->group(function () {
+    Route::middleware(['role:'.UserRole::guard(UserRole::teachingStaff()), 'not_restricted:attendance.view_restricted'])->group(function () {
         Route::get('attendance/register', [AttendanceController::class, 'getRegister']);
         Route::post('attendance/bulk-mark', [AttendanceController::class, 'bulkMark']);
         Route::get('attendance/summary', [AttendanceController::class, 'summary']);
