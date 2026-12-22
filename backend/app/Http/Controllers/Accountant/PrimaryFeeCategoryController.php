@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Accountant;
 
 use App\Http\Controllers\Controller;
 use App\Models\PrimaryFeeCategory;
+use App\Support\SchoolScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -21,6 +22,9 @@ class PrimaryFeeCategoryController extends Controller
      * it's the order both the admin page and the registration form render.
      */
     private const TIERS = ['std_4_6', 'std_1_3'];
+
+    /** TZS 100,000,000 — far above any fee, and a typo guard (an extra zero or two) rather than a business rule. */
+    private const MAX_AMOUNT_CENTS = 10_000_000_000;
 
     public function index(Request $request): JsonResponse
     {
@@ -47,10 +51,11 @@ class PrimaryFeeCategoryController extends Controller
     public function update(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'tiers' => 'required|array',
+            // only the two known tiers; an unknown key used to be skipped silently
+            'tiers' => 'required|array:'.implode(',', self::TIERS),
             'tiers.*' => 'array',
             'tiers.*.*.category' => ['required', 'string', 'in:'.implode(',', self::CATEGORIES)],
-            'tiers.*.*.amount_cents' => 'required|integer|min:0',
+            'tiers.*.*.amount_cents' => 'required|integer|min:0|max:'.self::MAX_AMOUNT_CENTS,
         ]);
 
         $schoolId = $this->activeSchoolId($request);
@@ -74,7 +79,12 @@ class PrimaryFeeCategoryController extends Controller
     private function activeSchoolId(Request $request): ?int
     {
         if ($request->filled('school_id')) {
-            return $request->integer('school_id');
+            // A school chosen in the request must be one this user works in; it used to be taken on trust, so
+            // any signed-in finance user could read or change another school's fees by naming its id.
+            $requested = $request->integer('school_id');
+            SchoolScope::authorize($request->user(), $requested);
+
+            return $requested;
         }
 
         return app()->bound('active_school') ? app('active_school')?->id : null;
