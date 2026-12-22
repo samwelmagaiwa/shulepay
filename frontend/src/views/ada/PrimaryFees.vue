@@ -1,10 +1,5 @@
 <template>
   <CContainer fluid class="p-2 p-md-3">
-    <div class="mb-3">
-      <h5 class="fw-bold mb-1">{{ t('primaryFees.title') }}</h5>
-      <div class="text-muted small">{{ t('primaryFees.subtitle') }}</div>
-    </div>
-
     <div v-if="loading" class="text-center py-5"><CSpinner color="primary" /></div>
 
     <template v-else>
