@@ -42,12 +42,23 @@
                       inputmode="numeric"
                       autocomplete="off"
                       maxlength="14"
+                      :readonly="locked"
+                      :class="{ 'pf-locked': locked }"
                       :invalid="!!shownError(row.cells[tier])"
                       :aria-label="`${categoryLabel(row.category)} — ${t(TIER_LABEL_KEYS[tier])}`"
-                      @focus="unformat(row.cells[tier])"
-                      @blur="onBlur(row.cells[tier])"
+                      @focus="!locked && unformat(row.cells[tier])"
+                      @blur="!locked && onBlur(row.cells[tier])"
                       @keyup.enter="save"
                     />
+                    <!-- Changing a fee needs the user's own password: the lock opens it, the server checks it. -->
+                    <CButton
+                      type="button"
+                      :color="locked ? 'secondary' : 'success'"
+                      variant="outline"
+                      :title="locked ? t('primaryFees.lockTip') : t('primaryFees.relockTip')"
+                      :aria-label="locked ? t('primaryFees.lockTip') : t('primaryFees.relockTip')"
+                      @click="onLockClick"
+                    >{{ locked ? '🔒' : '🔓' }}</CButton>
                   </CInputGroup>
                   <div v-if="shownError(row.cells[tier])" class="pf-err">{{ shownError(row.cells[tier]) }}</div>
                 </td>
@@ -58,18 +69,45 @@
       </div>
 
       <div class="d-flex justify-content-end align-items-center gap-3 mt-3">
-        <span v-if="dirty" class="text-muted small">{{ t('primaryFees.unsaved') }}</span>
-        <CButton color="success" :disabled="saving || !dirty" @click="save">
+        <span v-if="locked" class="text-muted small">🔒 {{ t('primaryFees.lockedHint') }}</span>
+        <span v-else-if="dirty" class="text-muted small">{{ t('primaryFees.unsaved') }}</span>
+        <CButton color="success" :disabled="saving || locked || !dirty" @click="save">
           <CSpinner v-if="saving" size="sm" class="me-1" />
           {{ t('common.save') }}
         </CButton>
       </div>
     </template>
+
+    <!-- Password + confirmation before the fees can be changed -->
+    <CModal :visible="showUnlock" alignment="center" backdrop="static" @close="closeUnlock">
+      <CModalHeader><CModalTitle>🔒 {{ t('primaryFees.unlockTitle') }}</CModalTitle></CModalHeader>
+      <CModalBody>
+        <CAlert v-if="unlockError" color="danger" class="py-2 small">{{ unlockError }}</CAlert>
+        <p class="small text-muted mb-3">{{ t('primaryFees.unlockBody') }}</p>
+        <label class="form-label fw-semibold small" for="pf-pw">{{ t('primaryFees.password') }} <span class="text-danger">*</span></label>
+        <CFormInput
+          id="pf-pw"
+          v-model="unlockPassword"
+          type="password"
+          autocomplete="current-password"
+          class="mb-3"
+          @keyup.enter="doUnlock"
+        />
+        <CFormCheck v-model="unlockConfirm" :label="t('primaryFees.confirmLabel')" />
+      </CModalBody>
+      <CModalFooter class="gap-2">
+        <CButton color="secondary" variant="ghost" :disabled="unlockBusy" @click="closeUnlock">{{ t('common.cancel') }}</CButton>
+        <CButton color="primary" :disabled="unlockBusy || !unlockPassword || !unlockConfirm" @click="doUnlock">
+          <CSpinner v-if="unlockBusy" size="sm" class="me-1" />
+          {{ t('primaryFees.unlockButton') }}
+        </CButton>
+      </CModalFooter>
+    </CModal>
   </CContainer>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '@/services/api'
 
@@ -80,6 +118,16 @@ const saving = ref(false)
 const saved = ref(false)
 const loadError = ref('')
 const serverError = ref('')
+// The fees open read-only. The server only accepts a save after the user's password was checked (unlock),
+// and that permission is for one save and a few minutes, so the page mirrors it.
+const locked = ref(true)
+const showUnlock = ref(false)
+const unlockPassword = ref('')
+const unlockConfirm = ref(false)
+const unlockBusy = ref(false)
+const unlockError = ref('')
+let relockTimer = null
+
 const attempted = ref(false)       // Save was pressed with something wrong: show every error, not just touched cells
 
 // Columns, left to right. The server keeps its own order; only the layout is chosen here.
@@ -155,6 +203,63 @@ const messageOf = (e, fallback) => e?.response?.data?.message
   || Object.values(e?.response?.data?.errors || {})[0]?.[0]
   || fallback
 
+function revertEdits() {
+  for (const cell of allCells()) { cell.text = group(cell.saved); cell.touched = false }
+  attempted.value = false
+}
+
+function clearRelockTimer() {
+  if (relockTimer) { clearTimeout(relockTimer); relockTimer = null }
+}
+
+function lockPage(message = '') {
+  clearRelockTimer()
+  revertEdits()
+  locked.value = true
+  if (message) serverError.value = message
+}
+
+function openUnlock() {
+  unlockPassword.value = ''
+  unlockConfirm.value = false
+  unlockError.value = ''
+  showUnlock.value = true
+}
+
+function closeUnlock() {
+  showUnlock.value = false
+  unlockPassword.value = ''
+}
+
+async function doUnlock() {
+  if (!unlockPassword.value || !unlockConfirm.value || unlockBusy.value) return
+  unlockBusy.value = true
+  unlockError.value = ''
+  try {
+    const { data } = await api.post('/primary-fee-categories/unlock', { password: unlockPassword.value, confirm: true })
+    locked.value = false
+    saved.value = false
+    serverError.value = ''
+    closeUnlock()
+    // the server's permission ends at this time; lock the page then too
+    const ms = Date.parse(data?.unlocked_until) - Date.now()
+    clearRelockTimer()
+    if (Number.isFinite(ms) && ms > 0) relockTimer = setTimeout(() => lockPage(t('primaryFees.autoLocked')), ms)
+  } catch (e) {
+    unlockError.value = messageOf(e, t('primaryFees.unlockFailed'))
+  } finally {
+    unlockPassword.value = ''
+    unlockBusy.value = false
+  }
+}
+
+async function relock() {
+  try { await api.delete('/primary-fee-categories/unlock') } catch { /* the permission ends by itself */ }
+  lockPage()
+}
+
+const onLockClick = () => (locked.value ? openUnlock() : relock())
+
 async function load() {
   loading.value = true
   loadError.value = ''
@@ -189,14 +294,19 @@ async function save() {
     const { data } = await api.put('/primary-fee-categories', payload)
     rows.value = mapRows(data.tiers || {})
     saved.value = true
+    clearRelockTimer()
+    locked.value = true   // the password was good for this one save
   } catch (e) {
-    serverError.value = messageOf(e, t('primaryFees.saveFailed'))
+    // 423: the permission ran out (or was never given); ask for the password again
+    if (e?.response?.status === 423) lockPage(messageOf(e, t('primaryFees.autoLocked')))
+    else serverError.value = messageOf(e, t('primaryFees.saveFailed'))
   } finally {
     saving.value = false
   }
 }
 
 onMounted(load)
+onBeforeUnmount(clearRelockTimer)
 </script>
 
 <style scoped>
@@ -214,5 +324,6 @@ onMounted(load)
 .pf-cat { width: 34%; white-space: nowrap; }
 .pf-table td.pf-cat { font-weight: 600; font-size: .92rem; padding-top: .85rem; }
 .pf-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: .6rem; vertical-align: -1px; }
+.pf-locked { background-color: #f1f4f8 !important; cursor: default; }
 .pf-err { color: #e55353; font-size: .75rem; margin-top: .25rem; }
 </style>

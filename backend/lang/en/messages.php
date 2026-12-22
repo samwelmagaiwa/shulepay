@@ -178,4 +178,6 @@ return [
     'expense_subcategory_name_taken' => '":name" already exists under this category.',
     'expense_subcategory_school_required' => 'Choose a school (top right) before adding a sub-category.',
     'access_restricted' => 'This part of the system is switched off for your role.',
+    'fees_locked' => 'This price list is locked. Enter your password to change it.',
+    'fees_confirm_required' => 'Tick the box to confirm that you want to change the fees.',
 ];

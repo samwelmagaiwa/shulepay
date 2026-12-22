@@ -311,6 +311,9 @@ Route::middleware('auth:sanctum')->group(function () {
         // Defined Primary Fees (Std 4-6 category amounts)
         Route::get('primary-fee-categories', [PrimaryFeeCategoryController::class, 'index']);
         Route::put('primary-fee-categories', [PrimaryFeeCategoryController::class, 'update']);
+        // Editing the fees needs the user's own password first
+        Route::post('primary-fee-categories/unlock', [PrimaryFeeCategoryController::class, 'unlock'])->middleware('throttle:20,1');
+        Route::delete('primary-fee-categories/unlock', [PrimaryFeeCategoryController::class, 'lock']);
 
         // Discounts
         Route::apiResource('discounts', DiscountController::class)->only(['index', 'store', 'destroy']);

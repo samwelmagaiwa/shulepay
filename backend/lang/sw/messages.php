@@ -178,4 +178,6 @@ return [
     'expense_subcategory_name_taken' => '":name" tayari ipo chini ya kategoria hii.',
     'expense_subcategory_school_required' => 'Chagua shule (juu kulia) kabla ya kuongeza kategoria ndogo.',
     'access_restricted' => 'Sehemu hii ya mfumo imezimwa kwa nafasi yako.',
+    'fees_locked' => 'Orodha hii ya ada imefungwa. Weka nenosiri lako ili kuibadilisha.',
+    'fees_confirm_required' => 'Weka tiki kuthibitisha kuwa unataka kubadilisha ada.',
 ];

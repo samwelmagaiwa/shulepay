@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\PrimaryFeeCategory;
 use App\Models\School;
 use App\Models\User;
@@ -30,13 +31,19 @@ class PrimaryFeeCategoryTest extends TestCase
 
     private function accountant(): User
     {
-        $u = User::factory()->create(['school_id' => $this->school->id]);
+        $u = User::factory()->create(['school_id' => $this->school->id, 'password' => 'Secret#12345']);
         $u->assignRole('accountant');
         $this->app['auth']->forgetGuards();
         $this->app->forgetInstance('active_school');
         $this->withToken($u->createToken('t')->plainTextToken);
 
         return $u;
+    }
+
+    /** The password check that opens the fees for one save. */
+    private function unlock(string $password = 'Secret#12345', bool $confirm = true)
+    {
+        return $this->postJson('/api/primary-fee-categories/unlock', ['password' => $password, 'confirm' => $confirm]);
     }
 
     private function payload(int $amount = 100_000_000, array $over = []): array
@@ -58,6 +65,7 @@ class PrimaryFeeCategoryTest extends TestCase
     public function test_saving_stores_the_amounts_for_the_active_school_only(): void
     {
         $this->accountant();
+        $this->unlock()->assertOk();
         $this->putJson('/api/primary-fee-categories', $this->payload(123_400_000))->assertOk();
 
         $this->assertSame(8, PrimaryFeeCategory::withoutGlobalScopes()->where('school_id', $this->school->id)->count());
@@ -68,6 +76,7 @@ class PrimaryFeeCategoryTest extends TestCase
     public function test_bad_amounts_are_refused_and_nothing_is_saved(): void
     {
         $this->accountant();
+        $this->unlock()->assertOk();
 
         foreach ([-1, 'abc', 1.5, null, 10_000_000_001] as $bad) {
             $body = $this->payload();
@@ -80,12 +89,14 @@ class PrimaryFeeCategoryTest extends TestCase
     public function test_the_largest_allowed_amount_is_accepted(): void
     {
         $this->accountant();
+        $this->unlock()->assertOk();
         $this->putJson('/api/primary-fee-categories', $this->payload(10_000_000_000))->assertOk();
     }
 
     public function test_an_unknown_tier_or_category_is_refused(): void
     {
         $this->accountant();
+        $this->unlock()->assertOk();
 
         $this->putJson('/api/primary-fee-categories', ['tiers' => ['std_7' => [['category' => 'hostel', 'amount_cents' => 1]]]])->assertStatus(422);
 
@@ -107,12 +118,86 @@ class PrimaryFeeCategoryTest extends TestCase
 
     public function test_a_superadmin_can_name_any_school(): void
     {
-        $su = User::factory()->create(['school_id' => $this->school->id]);
+        $su = User::factory()->create(['school_id' => $this->school->id, 'password' => 'Secret#12345']);
         $su->assignRole('superadmin');
         $this->app['auth']->forgetGuards();
         $this->withToken($su->createToken('t')->plainTextToken);
 
+        $this->postJson('/api/primary-fee-categories/unlock?school_id='.$this->other->id, ['password' => 'Secret#12345', 'confirm' => true])->assertOk();
         $this->putJson('/api/primary-fee-categories?school_id='.$this->other->id, $this->payload(5_000_000))->assertOk();
         $this->assertSame(8, PrimaryFeeCategory::withoutGlobalScopes()->where('school_id', $this->other->id)->count());
+    }
+
+    // ── the password lock ──
+
+    public function test_saving_without_unlocking_is_refused_and_changes_nothing(): void
+    {
+        $this->accountant();
+
+        $this->putJson('/api/primary-fee-categories', $this->payload())->assertStatus(423)->assertJsonPath('locked', true);
+        $this->assertSame(0, PrimaryFeeCategory::withoutGlobalScopes()->count());
+    }
+
+    public function test_a_wrong_password_or_missing_confirmation_does_not_unlock(): void
+    {
+        $this->accountant();
+
+        $this->unlock('not-the-password')->assertStatus(422);
+        $this->unlock('Secret#12345', false)->assertStatus(422)->assertJsonValidationErrors('confirm');
+        $this->postJson('/api/primary-fee-categories/unlock', ['confirm' => true])->assertStatus(422)->assertJsonValidationErrors('password');
+
+        $this->putJson('/api/primary-fee-categories', $this->payload())->assertStatus(423);
+    }
+
+    public function test_one_password_check_allows_one_save(): void
+    {
+        $this->accountant();
+        $this->unlock()->assertOk()->assertJsonStructure(['unlocked_until']);
+
+        $this->putJson('/api/primary-fee-categories', $this->payload(100_000_000))->assertOk();
+        // the lock closes again after the save
+        $this->putJson('/api/primary-fee-categories', $this->payload(200_000_000))->assertStatus(423);
+        $this->assertSame(100_000_000, (int) PrimaryFeeCategory::withoutGlobalScopes()->first()->amount_cents);
+    }
+
+    public function test_locking_again_withdraws_the_permission(): void
+    {
+        $this->accountant();
+        $this->unlock()->assertOk();
+        $this->deleteJson('/api/primary-fee-categories/unlock')->assertOk();
+
+        $this->putJson('/api/primary-fee-categories', $this->payload())->assertStatus(423);
+    }
+
+    public function test_the_permission_belongs_to_the_person_who_gave_the_password(): void
+    {
+        $this->accountant();
+        $this->unlock()->assertOk();
+
+        // a different accountant of the same school has not entered a password
+        $this->accountant();
+        $this->putJson('/api/primary-fee-categories', $this->payload())->assertStatus(423);
+    }
+
+    public function test_guessing_the_password_is_slowed_down(): void
+    {
+        $this->accountant();
+        foreach (range(1, 5) as $i) {
+            $this->unlock('wrong-'.$i)->assertStatus(422);
+        }
+
+        $this->unlock('Secret#12345')->assertStatus(429);
+    }
+
+    public function test_every_change_is_recorded_with_what_it_was_before(): void
+    {
+        $this->accountant();
+        $this->unlock()->assertOk();
+        $this->putJson('/api/primary-fee-categories', $this->payload(123_400_000))->assertOk();
+
+        $log = AuditLog::where('action', 'primary_fees.updated')->first();
+        $this->assertNotNull($log);
+        $this->assertSame(123_400_000, (int) $log->after['std_1_3.hostel']);
+        $this->assertNotNull(AuditLog::where('action', 'primary_fees.unlocked')->first());
     }
 }
