@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { IDENTITY_VIEWERS } from '@/utils/identityRoles'
 import { CLASSROOM_ROLES, EXAM_MANAGERS, EXAM_STAFF, MARK_ENTRY_ROLES } from '@/utils/examRoles'
 
 const routes = [
@@ -6,6 +7,12 @@ const routes = [
     path: '/login',
     name: 'Login',
     component: () => import('@/views/pages/Login.vue'),
+  },
+  // Opened by scanning an ID card's QR code; no sign-in.
+  {
+    path: '/verify/:school/:token',
+    name: 'VerifyId',
+    component: () => import('@/views/identity/VerifyView.vue'),
   },
   {
     path: '/activate',
@@ -233,6 +240,7 @@ const routes = [
       { path: 'inventory', name: 'Inventory', component: () => import('@/views/inventory/InventoryView.vue'), meta: { requiresAuth: true } },
       // Exams: teachers enter marks; heads, coordinators and the owner set exams up.
       { path: 'my-classes', name: 'MyClasses', component: () => import('@/views/teaching/MyClassesView.vue'), meta: { requiresAuth: true, roles: CLASSROOM_ROLES } },
+      { path: 'identity', name: 'Identity', component: () => import('@/views/identity/IdentityView.vue'), meta: { requiresAuth: true, roles: IDENTITY_VIEWERS } },
       { path: 'mitihani', name: 'Exams', component: () => import('@/views/exams/ExamListView.vue'), meta: { requiresAuth: true, roles: MARK_ENTRY_ROLES } },
       { path: 'mitihani/mipangilio', name: 'ExamSettings', component: () => import('@/views/exams/ExamSettingsView.vue'), meta: { requiresAuth: true, roles: EXAM_MANAGERS } },
       { path: 'mitihani/mchanganyiko', name: 'ExamCombined', component: () => import('@/views/exams/ExamCombinedView.vue'), meta: { requiresAuth: true, roles: EXAM_STAFF } },

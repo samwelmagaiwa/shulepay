@@ -11,9 +11,11 @@ import { useBrandingStore } from '@/stores/branding'
 import { useSchoolStore } from '@/stores/school'
 import { useDashboardStore } from '@/stores/dashboard'
 import { canEnterMarks } from '@/utils/examRoles'
+import { canViewIdentity } from '@/utils/identityRoles'
 
 const auth          = useAuthStore()
 const showExams     = computed(() => canEnterMarks(auth.role))
+const showIdentity  = computed(() => canViewIdentity(auth.role))
 const branding      = useBrandingStore()
 const schoolStore   = useSchoolStore()
 const dashboard     = useDashboardStore()
@@ -25,7 +27,7 @@ const notifications = useNotificationsStore()
 const isStudentsActive  = computed(() => ['/wanafunzi', '/walezi', '/wanafunzi/clearance', '/admin/bulk-import'].some(p => route.path.startsWith(p)))
 const isFinanceActive   = computed(() => ['/ada-madeni', '/installments', '/malipo', '/ada'].some(p => route.path.startsWith(p)))
 const isExpensesActive  = computed(() => ['/matumizi', '/payroll', '/wasambazaji', '/mali', '/bajeti'].some(p => route.path.startsWith(p)))
-const isSchuleActive    = computed(() => ['/my-classes', '/mahudhurio', '/mitihani', '/usafiri', '/inventory', '/my-payslips'].some(p => route.path.startsWith(p)))
+const isSchuleActive    = computed(() => ['/identity', '/my-classes', '/mahudhurio', '/mitihani', '/usafiri', '/inventory', '/my-payslips'].some(p => route.path.startsWith(p)))
 const isAdminActive     = computed(() => ['/admin/schools', '/admin/wafanyakazi', '/admin/rollover', '/admin/academic-years', '/admin/terms', '/admin/branding', '/admin/session-timeout', '/audit', '/superadmin'].some(p => route.path.startsWith(p)))
 const { t, locale } = useI18n()
 const { colorMode, setColorMode } = useColorModes('shulepay-theme')
@@ -138,6 +140,7 @@ function go(path) {
           <RouterLink v-if="!attendanceRestricted && !auth.isSubjectTeacher" class="btn btn-ghost-secondary text-start" to="/mahudhurio/historia" @click="mobileNavOpen=false">📈 {{ t('nav.attendanceHistory') }}</RouterLink>
           <RouterLink v-if="!auth.isParent && !auth.isSuperAdmin" class="btn btn-ghost-secondary text-start" to="/my-payslips" @click="mobileNavOpen=false">💵 {{ t('ui.appHeader.myPayslips') }}</RouterLink>
           <RouterLink v-if="showExams" class="btn btn-ghost-secondary text-start" to="/mitihani" @click="mobileNavOpen=false">📝 {{ t('nav.exams') }}</RouterLink>
+          <RouterLink v-if="showIdentity" class="btn btn-ghost-secondary text-start" to="/identity" @click="mobileNavOpen=false">🪪 {{ t('nav.identity') }}</RouterLink>
           <RouterLink v-if="!auth.isTeacher" class="btn btn-ghost-secondary text-start" to="/usafiri" @click="mobileNavOpen=false">🚌 {{ t('nav.transport') }}</RouterLink>
           <RouterLink v-if="!auth.isTeacher" class="btn btn-ghost-secondary text-start" to="/inventory" @click="mobileNavOpen=false">📦 {{ t('nav.inventory') }}</RouterLink>
           <RouterLink v-if="auth.isStaff && !auth.isSubjectTeacher" class="btn btn-ghost-secondary text-start" to="/stationary/mine" @click="mobileNavOpen=false">{{ t('stationary.navMine') }}</RouterLink>
@@ -325,6 +328,9 @@ function go(path) {
             </CDropdownItem>
             <CDropdownItem v-if="showExams" @click="router.push('/mitihani')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/mitihani') }">
               📝 {{ t('nav.exams') }}
+            </CDropdownItem>
+            <CDropdownItem v-if="showIdentity" @click="router.push('/identity')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/identity') }">
+              🪪 {{ t('nav.identity') }}
             </CDropdownItem>
             <CDropdownItem v-if="!auth.isTeacher" @click="router.push('/usafiri')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/usafiri') }">
               🚌 {{ t('nav.transport') }}

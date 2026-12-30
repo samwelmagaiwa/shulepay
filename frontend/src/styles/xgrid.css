@@ -55,6 +55,7 @@
 .xg-tb-btn.is-danger:not(:disabled):hover { background: #ffebee; }
 .xg-tb-btn.is-ok:not(:disabled):hover { background: #e8f5e9; }
 .xg-tb-btn.is-active { background: #1565c0; border-color: #1565c0; color: #fff; }
+.xg-tb-btn.is-active:not(:disabled):hover { background: #1565c0; color: #fff; }
 .xg-toolbar-search { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: 1 1 260px; max-width: 460px; }
 .xg-toolbar-search .form-control { height: 32px; font-size: 13px; }
 .xg-toolbar-search .btn { height: 32px; padding-top: 0; padding-bottom: 0; }
@@ -99,6 +100,7 @@
 .xg-pill--green { background: #e8f5e9; color: #1b7a3e; }
 .xg-pill--amber { background: #fff3e0; color: #b45309; }
 .xg-pill--red   { background: #ffebee; color: #c62828; }
+.xg-pill--blue { background: #e3f2fd; color: #1565c0; }
 .xg-pill--blue  { background: #e3f2fd; color: #0d47a1; }
 .xg-pill--gray  { background: #eceff1; color: #455a64; }
 
