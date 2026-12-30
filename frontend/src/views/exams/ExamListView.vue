@@ -13,7 +13,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useExamsStore } from '@/stores/exams'
 import { useExamFlowStore } from '@/stores/examFlow'
 import { useNotify } from '@/composables/useNotify'
-import { canManageExams, canPublishExams, EXAM_TYPES, STATUS_COLOR } from '@/utils/examRoles'
+import { canManageExams, canPublishExams, canSeeClassResults, EXAM_TYPES, STATUS_COLOR } from '@/utils/examRoles'
 import { targetFor } from '@/utils/examSetup'
 
 const { t } = useI18n()
@@ -26,6 +26,8 @@ const notify = useNotify()
 
 const canManage = computed(() => canManageExams(auth.role))
 const canPublish = computed(() => canPublishExams(auth.role))
+// A plain teacher enters their own subjects' marks; whole-class screens are not theirs.
+const seesClass = computed(() => canSeeClassResults(auth.role))
 
 // ── List ────────────────────────────────────────────────────────────────────
 const exams = ref([])
@@ -55,7 +57,7 @@ const cards = computed(() => [
   { label: t('exams.status.draft'), value: counts.value.draft },
   { label: t('examx.list.cardOpen'), value: counts.value.open, warn: true },
   { label: t('exams.status.published'), value: counts.value.published, cls: 'text-success' },
-  { label: t('examx.list.cardSetup'), value: readiness.value ? (readiness.value.complete ? '✓' : t('examx.list.cardSetupTodo')) : '—', warn: !!readiness.value && !readiness.value.complete, cls: readiness.value?.complete ? 'text-success' : '' },
+  ...(seesClass.value ? [{ label: t('examx.list.cardSetup'), value: readiness.value ? (readiness.value.complete ? '✓' : t('examx.list.cardSetupTodo')) : '—', warn: !!readiness.value && !readiness.value.complete, cls: readiness.value?.complete ? 'text-success' : '' }] : []),
   { label: t('examx.list.cardClasses'), value: classes.value.length },
 ])
 
@@ -81,7 +83,7 @@ async function load() {
 async function loadLookups() {
   try {
     const [termRes, classRes, readyRes] = await Promise.all([
-      api.get('/terms'), api.get('/school-classes'), store.getReadiness(),
+      api.get('/terms'), api.get('/school-classes'), seesClass.value ? store.getReadiness() : { data: null },
     ])
     terms.value = asRows(termRes.data)
     classes.value = asRows(classRes.data)
@@ -367,7 +369,7 @@ onMounted(async () => {
       </CFormSelect>
       <CButton color="secondary" variant="outline" @click="printing = true">🖨 {{ t('printing.print') }}</CButton>
       <CButton v-if="canManage" color="secondary" variant="outline" @click="router.push('/mitihani/mipangilio')">⚙️ {{ t('exams.setup') }}</CButton>
-      <CButton color="secondary" variant="outline" @click="router.push('/mitihani/mchanganyiko')">🧮 {{ t('examx.combined.menu') }}</CButton>
+      <CButton v-if="seesClass" color="secondary" variant="outline" @click="router.push('/mitihani/mchanganyiko')">🧮 {{ t('examx.combined.menu') }}</CButton>
       <CButton v-if="canManage" color="success" @click="newExam">＋ {{ t('exams.list.newExam') }}</CButton>
     </SupBar>
     <div v-if="canManage && readiness && !ready" class="alert alert-info py-2 small">{{ t('examx.list.finishSetup') }}</div>
@@ -412,8 +414,9 @@ onMounted(async () => {
                   <CDropdownMenu>
                     <CDropdownItem v-if="exam.status === 'draft' && canManage" @click="openExam(exam)">{{ t('exams.list.open') }}</CDropdownItem>
                     <CDropdownItem v-if="exam.status === 'open'" @click="router.push(`/mitihani/${exam.id}/alama`)">{{ t('exams.list.enterMarks') }}</CDropdownItem>
-                    <CDropdownItem v-if="exam.status !== 'draft'" @click="openProgress(exam)">{{ t('examx.list.progress') }}</CDropdownItem>
-                    <CDropdownItem v-if="exam.status !== 'draft'" @click="router.push(`/mitihani/${exam.id}/matokeo`)">{{ t('exams.list.results') }}</CDropdownItem>
+                    <CDropdownItem v-if="exam.status !== 'draft' && seesClass" @click="openProgress(exam)">{{ t('examx.list.progress') }}</CDropdownItem>
+                    <CDropdownItem v-if="exam.status !== 'draft' && seesClass" @click="router.push(`/mitihani/${exam.id}/matokeo`)">{{ t('exams.list.results') }}</CDropdownItem>
+                    <CDropdownItem v-if="!seesClass" @click="router.push('/my-classes')">{{ t('nav.myClasses') }}</CDropdownItem>
                     <CDropdownItem v-if="exam.status === 'open' && canPublish" @click="askPublish(exam)">{{ t('exams.list.publish') }}</CDropdownItem>
                     <CDropdownItem v-if="exam.status === 'published' && canPublish" @click="askUnpublish(exam)">{{ t('exams.list.unpublish') }}</CDropdownItem>
                     <CDropdownItem v-if="exam.status !== 'published' && canManage" @click="openForm(exam)">{{ t('examx.list.edit') }}</CDropdownItem>

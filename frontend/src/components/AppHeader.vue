@@ -25,7 +25,7 @@ const notifications = useNotificationsStore()
 const isStudentsActive  = computed(() => ['/wanafunzi', '/walezi', '/wanafunzi/clearance', '/admin/bulk-import'].some(p => route.path.startsWith(p)))
 const isFinanceActive   = computed(() => ['/ada-madeni', '/installments', '/malipo', '/ada'].some(p => route.path.startsWith(p)))
 const isExpensesActive  = computed(() => ['/matumizi', '/payroll', '/wasambazaji', '/mali', '/bajeti'].some(p => route.path.startsWith(p)))
-const isSchuleActive    = computed(() => ['/mahudhurio', '/mitihani', '/usafiri', '/inventory', '/my-payslips'].some(p => route.path.startsWith(p)))
+const isSchuleActive    = computed(() => ['/my-classes', '/mahudhurio', '/mitihani', '/usafiri', '/inventory', '/my-payslips'].some(p => route.path.startsWith(p)))
 const isAdminActive     = computed(() => ['/admin/schools', '/admin/wafanyakazi', '/admin/rollover', '/admin/academic-years', '/admin/terms', '/admin/branding', '/admin/session-timeout', '/audit', '/superadmin'].some(p => route.path.startsWith(p)))
 const { t, locale } = useI18n()
 const { colorMode, setColorMode } = useColorModes('shulepay-theme')
@@ -133,19 +133,20 @@ function go(path) {
         <!-- School Life: everyone except parent -->
         <template v-if="!auth.isParent">
           <div class="text-muted small fw-bold px-2 mt-2 mb-1 text-uppercase" style="font-size:.65rem; letter-spacing:.05em;">{{ t('nav.schoolLife') }}</div>
-          <RouterLink v-if="!attendanceRestricted" class="btn btn-ghost-secondary text-start" to="/mahudhurio" @click="mobileNavOpen=false">📋 {{ t('nav.attendance') }}</RouterLink>
-          <RouterLink v-if="!attendanceRestricted" class="btn btn-ghost-secondary text-start" to="/mahudhurio/historia" @click="mobileNavOpen=false">📈 {{ t('nav.attendanceHistory') }}</RouterLink>
+          <RouterLink v-if="auth.teaches" class="btn btn-ghost-secondary text-start" to="/my-classes" @click="mobileNavOpen=false">🧑‍🏫 {{ t('nav.myClasses') }}</RouterLink>
+          <RouterLink v-if="!attendanceRestricted && !auth.isSubjectTeacher" class="btn btn-ghost-secondary text-start" to="/mahudhurio" @click="mobileNavOpen=false">📋 {{ t('nav.attendance') }}</RouterLink>
+          <RouterLink v-if="!attendanceRestricted && !auth.isSubjectTeacher" class="btn btn-ghost-secondary text-start" to="/mahudhurio/historia" @click="mobileNavOpen=false">📈 {{ t('nav.attendanceHistory') }}</RouterLink>
           <RouterLink v-if="!auth.isParent && !auth.isSuperAdmin" class="btn btn-ghost-secondary text-start" to="/my-payslips" @click="mobileNavOpen=false">💵 {{ t('ui.appHeader.myPayslips') }}</RouterLink>
           <RouterLink v-if="showExams" class="btn btn-ghost-secondary text-start" to="/mitihani" @click="mobileNavOpen=false">📝 {{ t('nav.exams') }}</RouterLink>
           <RouterLink v-if="!auth.isTeacher" class="btn btn-ghost-secondary text-start" to="/usafiri" @click="mobileNavOpen=false">🚌 {{ t('nav.transport') }}</RouterLink>
           <RouterLink v-if="!auth.isTeacher" class="btn btn-ghost-secondary text-start" to="/inventory" @click="mobileNavOpen=false">📦 {{ t('nav.inventory') }}</RouterLink>
-          <RouterLink v-if="auth.isStaff" class="btn btn-ghost-secondary text-start" to="/stationary/mine" @click="mobileNavOpen=false">{{ t('stationary.navMine') }}</RouterLink>
+          <RouterLink v-if="auth.isStaff && !auth.isSubjectTeacher" class="btn btn-ghost-secondary text-start" to="/stationary/mine" @click="mobileNavOpen=false">{{ t('stationary.navMine') }}</RouterLink>
           <RouterLink v-if="auth.isAccountant || auth.isOwner || auth.isSuperAdmin" class="btn btn-ghost-secondary text-start" to="/stationary/manage" @click="mobileNavOpen=false">{{ t('stationary.navManage') }}</RouterLink>
           <RouterLink v-if="auth.isAccountant || auth.isOwner" class="btn btn-ghost-secondary text-start" to="/ada/msingi" @click="mobileNavOpen=false">💵 {{ t('nav.primaryFees') }}</RouterLink>
         </template>
 
         <!-- Notifications: all roles -->
-        <RouterLink v-if="!auth.isParent" class="btn btn-ghost-secondary text-start" to="/ai" @click="mobileNavOpen=false" style="color:#007f3e; font-weight:600;">
+        <RouterLink v-if="!auth.isParent && !auth.isSubjectTeacher" class="btn btn-ghost-secondary text-start" to="/ai" @click="mobileNavOpen=false" style="color:#007f3e; font-weight:600;">
           🤖 ShuleAI
         </RouterLink>
 
@@ -310,10 +311,13 @@ function go(path) {
             {{ t('nav.schoolLife') }}
           </CDropdownToggle>
           <CDropdownMenu style="min-width:220px; border-radius:12px; border:none; box-shadow:0 8px 24px rgba(0,0,0,.12);">
-            <CDropdownItem v-if="!attendanceRestricted" @click="router.push('/mahudhurio')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/mahudhurio') }">
+            <CDropdownItem v-if="auth.teaches" @click="router.push('/my-classes')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/my-classes') }">
+              🧑‍🏫 {{ t('nav.myClasses') }}
+            </CDropdownItem>
+            <CDropdownItem v-if="!attendanceRestricted && !auth.isSubjectTeacher" @click="router.push('/mahudhurio')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/mahudhurio') }">
               📋 {{ t('nav.attendance') }}
             </CDropdownItem>
-            <CDropdownItem v-if="!attendanceRestricted" @click="router.push('/mahudhurio/historia')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/mahudhurio/historia') }">
+            <CDropdownItem v-if="!attendanceRestricted && !auth.isSubjectTeacher" @click="router.push('/mahudhurio/historia')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/mahudhurio/historia') }">
               📈 {{ t('nav.attendanceHistory') }}
             </CDropdownItem>
             <CDropdownItem v-if="!auth.isParent && !auth.isSuperAdmin" @click="router.push('/my-payslips')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/my-payslips') }">
@@ -328,7 +332,7 @@ function go(path) {
             <CDropdownItem v-if="!auth.isTeacher" @click="router.push('/inventory')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/inventory') }">
               📦 {{ t('nav.inventory') }}
             </CDropdownItem>
-            <CDropdownItem v-if="auth.isStaff" @click="router.push('/stationary/mine')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/stationary/mine') }">
+            <CDropdownItem v-if="auth.isStaff && !auth.isSubjectTeacher" @click="router.push('/stationary/mine')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/stationary/mine') }">
               {{ t('stationary.navMine') }}
             </CDropdownItem>
             <CDropdownItem v-if="auth.isAccountant || auth.isOwner || auth.isSuperAdmin" @click="router.push('/stationary/manage')" style="cursor:pointer;" :class="{ 'active': route.path.startsWith('/stationary/manage') }">
@@ -442,7 +446,7 @@ function go(path) {
       <CHeaderNav class="ms-auto d-flex align-items-center gap-2">
 
         <!-- ShuleAI assistant (staff only — parents never see it) -->
-        <RouterLink v-if="!auth.isParent" to="/ai" class="ai-nav-btn nav-link" title="ShuleAI">
+        <RouterLink v-if="!auth.isParent && !auth.isSubjectTeacher" to="/ai" class="ai-nav-btn nav-link" title="ShuleAI">
           <span class="ai-nav-icon">🤖</span>
           <span class="ai-nav-label">AI</span>
         </RouterLink>

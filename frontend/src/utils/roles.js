@@ -16,7 +16,7 @@ export const ROLES = [
   { value: 'academic_teacher', label: 'Academic Teacher',             swahili: 'Mwalimu Masomo',                 icon: '🎓',  levels: ['primary', 'secondary'] },
   { value: 'teacher_pri',      label: 'Class Teacher (Primary)',      swahili: 'Mwalimu wa Darasa (Msingi)',      icon: '📚',  levels: ['primary'] },
   { value: 'teacher_sec',      label: 'Class Teacher (Secondary)',    swahili: 'Mwalimu wa Darasa (Sekondari)',   icon: '📚',  levels: ['secondary'] },
-  { value: 'teacher',          label: 'Class Teacher',                swahili: 'Mwalimu wa Darasa',              icon: '📚',  levels: ['primary', 'secondary'] },
+  { value: 'teacher',          label: 'Teacher',                      swahili: 'Mwalimu',                        icon: '🧑‍🏫',  levels: ['primary', 'secondary'] },
   { value: 'parent',           label: 'Parent / Guardian',            swahili: 'Mzazi / Mlezi',                  icon: '👨‍👩‍👧', levels: ['primary', 'secondary'] },
 ]
 
@@ -60,5 +60,6 @@ export function getRoleBadgeColor(value) {
 
 /** Roles available for a given school level (for Add Staff form) */
 export function getRolesForLevel(level) {
-  return ROLES.filter(r => r.levels.includes(level) && r.value !== 'superadmin' && r.value !== 'parent' && r.value !== 'teacher')
+  // 'academic_teacher' is a retired name the server refuses, so it is not offered.
+  return ROLES.filter(r => r.levels.includes(level) && !['superadmin', 'parent', 'academic_teacher'].includes(r.value))
 }

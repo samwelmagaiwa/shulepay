@@ -19,6 +19,7 @@ enum UserRole: string
     case AcademicSec = 'academic_sec';    // Academic coordinator — secondary
     case TeacherPri = 'teacher_pri';     // Class teacher — primary
     case TeacherSec = 'teacher_sec';     // Class teacher — secondary
+    case Teacher = 'teacher';             // Subject teacher without a title, either level
     case Parent = 'parent';
 
     // ── Display ───────────────────────────────────────────────────────────────
@@ -35,6 +36,7 @@ enum UserRole: string
             self::AcademicSec => 'Academic Coordinator (Secondary)',
             self::TeacherPri => 'Class Teacher (Primary)',
             self::TeacherSec => 'Class Teacher (Secondary)',
+            self::Teacher => 'Teacher',
             self::Parent => 'Parent / Guardian',
         };
     }
@@ -45,6 +47,16 @@ enum UserRole: string
     public static function classTeachers(): array
     {
         return [self::TeacherPri->value, self::TeacherSec->value];
+    }
+
+    /**
+     * Everyone who is given classes and subjects to teach, and is limited to them when
+     * entering marks. A plain Teacher is deliberately not in teachingStaff(): that list
+     * opens attendance, whole-class results and more, which a subject teacher does not get.
+     */
+    public static function classroomRoles(): array
+    {
+        return [...self::classTeachers(), self::Teacher->value];
     }
 
     /** All academic-coordinator roles. */

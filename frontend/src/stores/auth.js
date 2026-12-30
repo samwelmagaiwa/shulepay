@@ -43,6 +43,8 @@ export const useAuthStore = defineStore('auth', () => {
   const isOwner            = computed(() => role.value === 'owner' || role.value === 'superadmin')
   const isParent           = computed(() => role.value === 'parent')
   const isTeacher          = computed(() => ['teacher', 'teacher_pri', 'teacher_sec'].includes(role.value))
+  const isSubjectTeacher   = computed(() => role.value === 'teacher')
+  const teaches            = computed(() => ['teacher', 'teacher_pri', 'teacher_sec'].includes(role.value))
   const isHeadTeacher      = computed(() => role.value === 'head_teacher')
   const isHeadmaster       = computed(() => role.value === 'headmaster')
   const isAcademicTeacher  = computed(() => role.value === 'academic_teacher')
@@ -126,6 +128,7 @@ export const useAuthStore = defineStore('auth', () => {
     hasMultiSchool, accessibleSchoolIds,
     isAccountant, isOwner, isParent, isSuperAdmin,
     isTeacher, isHeadTeacher, isHeadmaster, isAcademicTeacher,
+    isSubjectTeacher, teaches,
     isAcademicPri, isAcademicSec, isAcademicStaff, isStaff,
     mustChangePassword,
     login, verifyTwoFactor, logout, fetchMe,

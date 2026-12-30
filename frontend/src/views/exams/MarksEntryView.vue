@@ -11,7 +11,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useExamsStore } from '@/stores/exams'
 import { useExamFlowStore, useExamFlow } from '@/stores/examFlow'
 import { useNotify } from '@/composables/useNotify'
-import { STATUS_COLOR, canManageExams, canPublishExams } from '@/utils/examRoles'
+import { STATUS_COLOR, canManageExams, canPublishExams, canSeeClassResults } from '@/utils/examRoles'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -25,6 +25,7 @@ const notify = useNotify()
 const examId = route.params.id
 const canManage = computed(() => canManageExams(auth.role))
 const canPublish = computed(() => canPublishExams(auth.role))
+const seesClass = computed(() => canSeeClassResults(auth.role))
 
 const exam = ref(null)
 const classes = ref([])
@@ -347,6 +348,14 @@ async function reopen() {
 
 /** After handing marks in: carry on with the next subject still waiting, or with publishing when everything is in. */
 async function offerNext() {
+  // A plain teacher does not see how the rest of the school is getting on.
+  if (!seesClass.value) {
+    flow.ask({
+      trail: 'exam', current: 'marks', finished: true, info: true,
+      title: t('examx.flow.yourMarksDoneTitle'), text: t('examx.flow.othersWaitingText'),
+    })
+    return
+  }
   let progress
   try {
     progress = (await store.getProgress(examId)).data
@@ -449,7 +458,7 @@ const loadingChanges = ref(false)
 
 const tabList = computed(() => [
   { key: 'marks', label: t('examx.marks.tabMarks') },
-  { key: 'progress', label: t('examx.list.progress') },
+  ...(seesClass.value ? [{ key: 'progress', label: t('examx.list.progress') }] : []),
   ...(canManage.value ? [{ key: 'history', label: t('examx.marks.history') }] : []),
 ])
 

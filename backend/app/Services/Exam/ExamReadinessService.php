@@ -57,7 +57,7 @@ class ExamReadinessService
     private function teachersStep(): array
     {
         $teachers = ExamScope::whereSchool(User::query(), 'users.school_id')
-            ->whereHas('roles', fn ($q) => $q->whereIn('name', [UserRole::TeacherPri->value, UserRole::TeacherSec->value]))
+            ->whereHas('roles', fn ($q) => $q->whereIn('name', UserRole::classroomRoles()))
             ->count();
         $assigned = TeacherAssignment::query()->distinct()->count('user_id');
 

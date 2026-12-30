@@ -180,4 +180,6 @@ return [
     'access_restricted' => 'This part of the system is switched off for your role.',
     'fees_locked' => 'This price list is locked. Enter your password to change it.',
     'fees_confirm_required' => 'Tick the box to confirm that you want to change the fees.',
+    'teacher_needs_assignment' => 'Give the teacher at least one class and subject.',
+    'staff_needs_school' => 'Choose the school this person works at.',
 ];

@@ -1,5 +1,6 @@
 export default {
   nav: {
+    myClasses: 'My Classes',
     dashboard:    'Dashboard',
     students:     'Students',
     duplicateStudents: 'Duplicated Students',
@@ -925,7 +926,22 @@ export default {
     deleteWarning:      'A year with terms or invoices cannot be deleted.',
     schoolRequired:     'Please select a school',
   },
+  teaching: {
+    classes: 'Classes',
+    subjects: 'Subjects',
+    pupils: 'Students',
+    average: 'Average',
+    classSubject: 'Class and subject',
+    search: 'Search student...',
+    gender: 'Gender',
+    noClasses: 'No classes assigned yet',
+    noPupils: 'No students',
+    loadFailed: 'Failed to load',
+    noSubjects: 'No subjects set up yet.',
+    addSubjects: 'Add subjects',
+  },
   staff: {
+    teaching: 'Classes & Subjects',
     add:                 'Add Staff',
     edit:                'Edit Staff',
     role:                'Role',

@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { EXAM_MANAGERS, EXAM_STAFF } from '@/utils/examRoles'
+import { CLASSROOM_ROLES, EXAM_MANAGERS, EXAM_STAFF, MARK_ENTRY_ROLES } from '@/utils/examRoles'
 
 const routes = [
   {
@@ -31,7 +31,9 @@ const routes = [
             const raw = localStorage.getItem('shulepay_user')
             const user = raw ? JSON.parse(raw) : null
             const role = user?.role
-            if (['teacher', 'teacher_pri', 'teacher_sec', 'head_teacher'].includes(role)) return import('@/views/dashboard/TeacherDashboard.vue')
+            // A subject teacher's home is their own classes; the dashboards show school-wide figures.
+            if (role === 'teacher') return import('@/views/teaching/MyClassesView.vue')
+            if (['teacher_pri', 'teacher_sec', 'head_teacher'].includes(role)) return import('@/views/dashboard/TeacherDashboard.vue')
             if (role === 'academic_teacher' || role === 'headmaster' || role === 'academic_pri' || role === 'academic_sec') return import('@/views/dashboard/AcademicDashboard.vue')
             if (role === 'parent') return import('@/views/dashboard/ParentDashboard.vue')
           } catch { }
@@ -230,20 +232,21 @@ const routes = [
       { path: 'usafiri', name: 'Usafiri', component: () => import('@/views/usafiri/UsafiriView.vue'), meta: { requiresAuth: true } },
       { path: 'inventory', name: 'Inventory', component: () => import('@/views/inventory/InventoryView.vue'), meta: { requiresAuth: true } },
       // Exams: teachers enter marks; heads, coordinators and the owner set exams up.
-      { path: 'mitihani', name: 'Exams', component: () => import('@/views/exams/ExamListView.vue'), meta: { requiresAuth: true, roles: EXAM_STAFF } },
+      { path: 'my-classes', name: 'MyClasses', component: () => import('@/views/teaching/MyClassesView.vue'), meta: { requiresAuth: true, roles: CLASSROOM_ROLES } },
+      { path: 'mitihani', name: 'Exams', component: () => import('@/views/exams/ExamListView.vue'), meta: { requiresAuth: true, roles: MARK_ENTRY_ROLES } },
       { path: 'mitihani/mipangilio', name: 'ExamSettings', component: () => import('@/views/exams/ExamSettingsView.vue'), meta: { requiresAuth: true, roles: EXAM_MANAGERS } },
       { path: 'mitihani/mchanganyiko', name: 'ExamCombined', component: () => import('@/views/exams/ExamCombinedView.vue'), meta: { requiresAuth: true, roles: EXAM_STAFF } },
-      { path: 'mitihani/:id/alama', name: 'ExamMarks', component: () => import('@/views/exams/MarksEntryView.vue'), meta: { requiresAuth: true, roles: EXAM_STAFF } },
+      { path: 'mitihani/:id/alama', name: 'ExamMarks', component: () => import('@/views/exams/MarksEntryView.vue'), meta: { requiresAuth: true, roles: MARK_ENTRY_ROLES } },
       { path: 'mitihani/:id/matokeo', name: 'ExamResults', component: () => import('@/views/exams/ExamResultsView.vue'), meta: { requiresAuth: true, roles: EXAM_STAFF } },
-      { path: 'my-payslips', name: 'MyPayslips', component: () => import('@/views/payroll/MyPayslipsView.vue'), meta: { requiresAuth: true, roles: ['teacher_pri', 'teacher_sec', 'head_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'accountant', 'owner'] } },
-      { path: 'mahudhurio/historia', name: 'MahudhurioHistoria', component: () => import('@/views/mahudhurio/AttendanceHistoryView.vue'), meta: { requiresAuth: true, unlessRestricted: 'attendance.view_restricted', roles: ['teacher', 'teacher_pri', 'teacher_sec', 'head_teacher', 'academic_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'accountant', 'owner', 'superadmin'] } },
-      { path: 'mahudhurio', name: 'Mahudhurio', component: () => import('@/views/mahudhurio/MahudhurioView.vue'), meta: { requiresAuth: true, unlessRestricted: 'attendance.view_restricted', roles: ['teacher', 'teacher_pri', 'teacher_sec', 'head_teacher', 'academic_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'owner', 'superadmin'] } },
-      { path: 'ai', name: 'ShuleAI', component: () => import('@/views/ai/AiChatView.vue'), meta: { requiresAuth: true, roles: ['teacher', 'teacher_pri', 'teacher_sec', 'head_teacher', 'academic_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'accountant', 'owner', 'superadmin'] } },
+      { path: 'my-payslips', name: 'MyPayslips', component: () => import('@/views/payroll/MyPayslipsView.vue'), meta: { requiresAuth: true, roles: ['teacher', 'teacher_pri', 'teacher_sec', 'head_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'accountant', 'owner'] } },
+      { path: 'mahudhurio/historia', name: 'MahudhurioHistoria', component: () => import('@/views/mahudhurio/AttendanceHistoryView.vue'), meta: { requiresAuth: true, unlessRestricted: 'attendance.view_restricted', roles: ['teacher_pri', 'teacher_sec', 'head_teacher', 'academic_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'accountant', 'owner', 'superadmin'] } },
+      { path: 'mahudhurio', name: 'Mahudhurio', component: () => import('@/views/mahudhurio/MahudhurioView.vue'), meta: { requiresAuth: true, unlessRestricted: 'attendance.view_restricted', roles: ['teacher_pri', 'teacher_sec', 'head_teacher', 'academic_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'owner', 'superadmin'] } },
+      { path: 'ai', name: 'ShuleAI', component: () => import('@/views/ai/AiChatView.vue'), meta: { requiresAuth: true, roles: ['teacher_pri', 'teacher_sec', 'head_teacher', 'academic_teacher', 'headmaster', 'academic_pri', 'academic_sec', 'accountant', 'owner', 'superadmin'] } },
     { path: 'arifa', name: 'Arifa', component: () => import('@/views/arifa/ArifaView.vue'), meta: { requiresAuth: true } },
       // Profile
       { path: 'profile', name: 'Profile', component: () => import('@/views/auth/ProfileView.vue'), meta: { requiresAuth: true } },
       // Stationary
-      { path: 'stationary/mine', name: 'MyStationary', component: () => import('@/views/stationary/MyStationaryView.vue'), meta: { requiresAuth: true, roles: ['teacher', 'teacher_pri', 'teacher_sec', 'head_teacher', 'headmaster', 'academic_pri', 'academic_sec'] } },
+      { path: 'stationary/mine', name: 'MyStationary', component: () => import('@/views/stationary/MyStationaryView.vue'), meta: { requiresAuth: true, roles: ['teacher_pri', 'teacher_sec', 'head_teacher', 'headmaster', 'academic_pri', 'academic_sec'] } },
       { path: 'stationary/manage', name: 'StationaryManage', component: () => import('@/views/stationary/StationaryManageView.vue'), meta: { requiresAuth: true, roles: ['accountant', 'owner', 'superadmin'] } },
     ],
   },

@@ -1,5 +1,6 @@
 export default {
   nav: {
+    myClasses: 'Madarasa Yangu',
     dashboard:    'Dashibodi',
     students:     'Wanafunzi',
     duplicateStudents: 'Wanafunzi Waliorudiwa',
@@ -915,7 +916,22 @@ export default {
     deleteWarning:      'Mwaka wenye muhula au ankara hauwezi kufutwa.',
     schoolRequired:     'Tafadhali chagua shule',
   },
+  teaching: {
+    classes: 'Madarasa',
+    subjects: 'Masomo',
+    pupils: 'Wanafunzi',
+    average: 'Wastani',
+    classSubject: 'Darasa na somo',
+    search: 'Tafuta mwanafunzi...',
+    gender: 'Jinsia',
+    noClasses: 'Bado hujapangiwa madarasa',
+    noPupils: 'Hakuna wanafunzi',
+    loadFailed: 'Imeshindikana kupakia',
+    noSubjects: 'Bado hakuna masomo yaliyowekwa.',
+    addSubjects: 'Ongeza masomo',
+  },
   staff: {
+    teaching: 'Madarasa na Masomo',
     add:                 'Ongeza Mfanyakazi',
     edit:                'Hariri Mfanyakazi',
     role:                'Jukumu',

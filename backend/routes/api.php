@@ -47,6 +47,7 @@ use App\Http\Controllers\Api\Exam\MarksController;
 use App\Http\Controllers\Api\Exam\ParentResultController;
 use App\Http\Controllers\Api\Exam\SubjectController;
 use App\Http\Controllers\Api\Exam\TeacherAssignmentController;
+use App\Http\Controllers\Api\Exam\TeachingController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Auth\AccountActivationController;
 use App\Http\Controllers\Auth\AuthController;
@@ -173,22 +174,32 @@ Route::middleware('auth:sanctum')->group(function () {
     // These sit outside the finance-staff group below: teachers are the people who
     // enter marks, so the module cannot be reachable only by accountants.
     Route::group([], function () {
-        // Teaching staff read setup data, enter marks and view results.
-        Route::middleware('role:'.UserRole::guard(UserRole::examStaff()))->group(function () {
+        // Entering marks: every teaching role. A teacher (and a class teacher) is limited to
+        // the classes and subjects assigned to them, checked in MarksService.
+        Route::middleware('role:'.UserRole::guard([...UserRole::examStaff(), UserRole::Teacher->value]))->group(function () {
             Route::get('subjects', [SubjectController::class, 'index']);
             Route::get('grading-scale', [GradingScaleController::class, 'show']);
             Route::get('class-subjects', [ClassSubjectController::class, 'index']);
-
-            Route::get('exams/readiness', [ExamController::class, 'readiness']);
             Route::get('exams/my-assignments', [TeacherAssignmentController::class, 'mine']);
-            Route::get('exams/combined', [ExamAnalysisController::class, 'combined']);
             Route::get('exams', [ExamController::class, 'index']);
-            Route::get('exams/{exam}', [ExamController::class, 'show']);
+            Route::get('exams/{exam}', [ExamController::class, 'show'])->whereNumber('exam');
             Route::get('exams/{exam}/marks', [MarksController::class, 'show']);
             Route::put('exams/{exam}/marks', [MarksController::class, 'update']);
             Route::post('exams/{exam}/marks/submit', [MarksController::class, 'submit']);
             Route::get('exams/{exam}/marks/template', [MarksController::class, 'template']);
             Route::post('exams/{exam}/marks/import', [MarksController::class, 'import']);
+        });
+
+        // "My classes": the signed-in teacher's own pupils in their own subjects.
+        Route::middleware('role:'.UserRole::guard(UserRole::classroomRoles()))->group(function () {
+            Route::get('my-teaching', [TeachingController::class, 'index']);
+            Route::get('my-teaching/students', [TeachingController::class, 'students']);
+        });
+
+        // Whole-class views: all subjects and all pupils. Not for plain teachers.
+        Route::middleware('role:'.UserRole::guard(UserRole::examStaff()))->group(function () {
+            Route::get('exams/readiness', [ExamController::class, 'readiness']);
+            Route::get('exams/combined', [ExamAnalysisController::class, 'combined']);
             Route::get('exams/{exam}/progress', [ExamController::class, 'progress']);
             Route::get('exams/{exam}/analysis', [ExamAnalysisController::class, 'show']);
             Route::get('exams/{exam}/comments', [ExamCommentController::class, 'index']);
@@ -250,6 +261,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:'.UserRole::guard([
         ...UserRole::teachingStaff(),
         ...UserRole::financeStaff(),
+        UserRole::Teacher->value,
     ]))->group(function () {
         Route::get('notifications', [NotificationController::class, 'index']);
         Route::post('notifications/mark-all-read', [NotificationController::class, 'markAllRead']);
@@ -261,6 +273,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:'.UserRole::guard([
         ...UserRole::teachingStaff(),
         ...UserRole::financeStaff(),
+        UserRole::Teacher->value,
     ]))->prefix('my-payroll')->group(function () {
         Route::get('/', [MyPayrollController::class, 'index']);
         Route::get('/annual', [MyPayrollController::class, 'annualStatement']);
@@ -565,6 +578,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // User management
         Route::get('users', [UserController::class, 'index']);
+        Route::get('users/teaching-options', [UserController::class, 'teachingOptions']);
         Route::post('users', [UserController::class, 'store']);
         Route::put('users/{user}', [UserController::class, 'update']);
         Route::patch('users/{user}', [UserController::class, 'update']);

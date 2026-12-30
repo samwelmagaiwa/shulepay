@@ -7,6 +7,7 @@ use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\TeacherAssignment;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -20,7 +21,7 @@ class TeacherAssignmentService
     /** Roles whose marks entry is limited to their assignments. */
     public static function restrictedRoles(): array
     {
-        return [UserRole::TeacherPri->value, UserRole::TeacherSec->value];
+        return UserRole::classroomRoles();
     }
 
     public function isRestricted(User $user): bool
@@ -89,7 +90,7 @@ class TeacherAssignmentService
 
     /**
      * Replace a teacher's assignments. Every pair must be a subject the class
-     * actually sits, in a class of this school.
+     * actually sits, in a class of the teacher's own school.
      *
      * @param  array<int, array{school_class_id: int, subject_id: int}>  $pairs
      */
@@ -99,12 +100,39 @@ class TeacherAssignmentService
             throw ExamException::invalid(__('exams.err.not_a_teacher'), 'NOT_A_TEACHER');
         }
 
-        $pairs = collect($pairs)->map(fn ($p) => [(int) $p['school_class_id'], (int) $p['subject_id']])->unique(fn ($p) => implode('-', $p));
+        $classes = ExamScope::classes();
+        if ($schoolIds = $teacher->allAccessibleSchoolIds()) {
+            $classes->whereIn('school_classes.school_id', $schoolIds);
+        }
+
+        return $this->replace($teacher, $this->validPairs($pairs, $classes));
+    }
+
+    /** Is there anything a teacher of this school could be given? Without subjects, nothing. */
+    public function hasAssignableSubjects(int $schoolId): bool
+    {
+        return SchoolClass::query()
+            ->where('school_id', $schoolId)
+            ->whereHas('subjects', fn ($q) => $q->withoutGlobalScope('school'))
+            ->exists();
+    }
+
+    /**
+     * @param  array<int, array{school_class_id: int, subject_id: int}>  $pairs
+     * @param  Builder<SchoolClass>  $classes  the classes this person may be given
+     * @return Collection<int, array{0: int, 1: int}> class and subject ids, without repeats
+     *
+     * @throws ExamException when a pair is not a subject taught in one of those classes
+     */
+    public function validPairs(array $pairs, Builder $classes): Collection
+    {
+        $pairs = collect($pairs)->map(fn ($p) => [(int) $p['school_class_id'], (int) $p['subject_id']])->unique(fn ($p) => implode('-', $p))->values();
 
         $invalid = [];
         foreach ($pairs->groupBy(0) as $classId => $group) {
-            $class = ExamScope::classes()->find($classId);
-            $taught = $class?->subjects()->pluck('subjects.id') ?? collect();
+            $class = (clone $classes)->find($classId);
+            // The class decides the school; the school picked in the header must not hide its subjects.
+            $taught = $class?->subjects()->withoutGlobalScope('school')->pluck('subjects.id') ?? collect();
 
             foreach ($group as [, $subjectId]) {
                 if (! $class || ! $taught->contains($subjectId)) {
@@ -121,6 +149,12 @@ class TeacherAssignmentService
             );
         }
 
+        return $pairs;
+    }
+
+    /** @param  Collection<int, array{0: int, 1: int}>  $pairs  from validPairs() */
+    public function replace(User $teacher, Collection $pairs): int
+    {
         DB::transaction(function () use ($teacher, $pairs) {
             TeacherAssignment::where('user_id', $teacher->id)->delete();
             $pairs->each(fn ($p) => TeacherAssignment::create([

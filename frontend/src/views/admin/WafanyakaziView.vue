@@ -1,11 +1,13 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import api from '@/services/api'
 import { useNotify } from '@/composables/useNotify'
 import { useAuthStore } from '@/stores/auth'
 import { ROLES, getRoleLabel, getRoleIcon, getRoleBadgeColor, getRolesForLevel } from '@/utils/roles'
+import { CLASSROOM_ROLES } from '@/utils/examRoles'
+import TeachingPicker from '@/components/TeachingPicker.vue'
 
 const { t } = useI18n()
 const notify = useNotify()
@@ -29,11 +31,11 @@ const filterRole = ref('')
 const form = ref(resetForm())
 
 function resetForm() {
-  return { name: '', email: '', phone: '', role: '', school_id: '' }
+  return { name: '', email: '', phone: '', role: '', school_id: '', assignments: [] }
 }
 
 // ── Role definitions (from central registry) ──────────────────────────────────
-const ALL_ROLES = ROLES.filter(r => !['parent', 'superadmin', 'teacher'].includes(r.value))
+const ALL_ROLES = ROLES.filter(r => !['parent', 'superadmin', 'academic_teacher'].includes(r.value))
 
 // ── Available roles based on selected school level ────────────────────────────
 const selectedSchool = computed(() =>
@@ -44,6 +46,51 @@ const availableRoles = computed(() => {
   const level = selectedSchool.value?.level ?? 'primary'
   return getRolesForLevel(level)
 })
+
+// ── Classes and subjects (teaching roles) ────────────────────────────────────
+const teachingOptions = ref(null)   // { classes, subjects } of the school the person works at
+const optionsLoading  = ref(false)
+const needsClasses    = computed(() => CLASSROOM_ROLES.includes(form.value.role))
+// An existing person keeps their school; a new one gets the school chosen on the form.
+const teachingSchoolId = computed(() => editTarget.value?.school_id || form.value.school_id || auth.user?.school_id)
+
+watch(
+  () => (showForm.value && needsClasses.value ? teachingSchoolId.value : null),
+  async (schoolId) => {
+    teachingOptions.value = null
+    if (!schoolId) return
+    optionsLoading.value = true
+    try {
+      const { data } = await api.get('/users/teaching-options', { params: { school_id: schoolId } })
+      // A slower answer for a school that is no longer chosen is dropped.
+      if (teachingSchoolId.value === schoolId) teachingOptions.value = data
+    } catch (e) {
+      formError.value = e?.response?.data?.message || t('errors.loadData')
+    } finally {
+      optionsLoading.value = false
+    }
+  },
+)
+
+function chosenPairs() {
+  const offered = new Set(teachingOptions.value.classes.flatMap(c => c.subject_ids.map(s => `${c.id}-${s}`)))
+  return form.value.assignments
+    .filter(key => offered.has(key))
+    .map(key => {
+      const [schoolClassId, subjectId] = key.split('-').map(Number)
+      return { school_class_id: schoolClassId, subject_id: subjectId }
+    })
+}
+
+/** "Darasa la 5: Hisabati, English" for the list. */
+function teachingLines(user) {
+  const byClass = new Map()
+  for (const a of user.teaching ?? []) {
+    if (!byClass.has(a.class)) byClass.set(a.class, [])
+    byClass.get(a.class).push(a.subject)
+  }
+  return [...byClass].map(([name, subjects]) => `${name}: ${subjects.join(', ')}`)
+}
 
 // Roles that should NOT appear in staff management
 const EXCLUDED_ROLES = ['parent', 'guardian']
@@ -110,6 +157,7 @@ function openEdit(user) {
     phone:     user.phone ?? '',
     role:      user.roles?.[0]?.name ?? '',
     school_id: user.school_id ?? '',
+    assignments: (user.teaching ?? []).map(a => `${a.school_class_id}-${a.subject_id}`),
   }
   formError.value = ''
   showForm.value  = true
@@ -121,6 +169,9 @@ async function saveUser() {
   try {
     const payload = { ...form.value }
     delete payload.password
+    // Sent only when the picker was on screen, so editing anything else never clears a teacher's classes.
+    delete payload.assignments
+    if (needsClasses.value && teachingOptions.value) payload.assignments = chosenPairs()
 
     if (editTarget.value) {
       await api.put(`/users/${editTarget.value.id}`, payload)
@@ -292,6 +343,7 @@ async function deleteUser() {
                 <CTableHeaderCell>{{ t('common.email') }}</CTableHeaderCell>
                 <CTableHeaderCell>{{ t('common.phone') }}</CTableHeaderCell>
                 <CTableHeaderCell>{{ t('staff.role') }}</CTableHeaderCell>
+                <CTableHeaderCell>{{ t('staff.teaching') }}</CTableHeaderCell>
                 <CTableHeaderCell>{{ t('common.school') }}</CTableHeaderCell>
                 <CTableHeaderCell class="text-center">{{ t('common.actions') }}</CTableHeaderCell>
               </CTableRow>
@@ -314,6 +366,10 @@ async function deleteUser() {
                   </template>
                   <span v-else class="text-muted">—</span>
                 </CTableDataCell>
+                <CTableDataCell class="small">
+                  <div v-for="line in teachingLines(u)" :key="line">{{ line }}</div>
+                  <span v-if="!teachingLines(u).length" class="text-muted">—</span>
+                </CTableDataCell>
                 <CTableDataCell>
                   {{ schoolName(u.school_id) }}
                   <CBadge v-if="u.multi_school_count > 0" color="info" class="ms-1" style="font-size:.7rem;">
@@ -332,7 +388,7 @@ async function deleteUser() {
                 </CTableDataCell>
               </CTableRow>
               <CTableRow v-if="!filtered.length">
-                <CTableDataCell colspan="6" class="text-center text-muted py-4">
+                <CTableDataCell colspan="7" class="text-center text-muted py-4">
                   {{ t('staff.noResults') }}
                 </CTableDataCell>
               </CTableRow>
@@ -353,7 +409,7 @@ async function deleteUser() {
         <!-- School selector (superadmin only) -->
         <div v-if="auth.isSuperAdmin" class="mb-3">
           <CFormLabel class="fw-semibold">{{ t('common.school') }} <span class="text-danger">*</span></CFormLabel>
-          <CFormSelect v-model="form.school_id" @change="form.role=''">
+          <CFormSelect v-model="form.school_id" :disabled="!!editTarget" @change="form.role=''; form.assignments=[]">
             <option value="">— {{ t('common.selectSchool') }} —</option>
             <option v-for="s in schools" :key="s.id" :value="s.id">{{ s.name }}</option>
           </CFormSelect>
@@ -398,11 +454,27 @@ async function deleteUser() {
               </CCol>
             </CRow>
           </CCol>
+          <CCol v-if="needsClasses" md="12">
+            <CFormLabel class="fw-semibold">{{ t('staff.teaching') }}</CFormLabel>
+            <div v-if="optionsLoading" class="text-center py-3"><CSpinner size="sm" /></div>
+            <template v-else-if="teachingOptions">
+              <TeachingPicker
+                v-if="teachingOptions.subjects.length"
+                v-model="form.assignments"
+                :classes="teachingOptions.classes"
+                :subjects="teachingOptions.subjects"
+              />
+              <div v-else class="text-muted small">
+                {{ t('teaching.noSubjects') }}
+                <RouterLink to="/mitihani/mipangilio">{{ t('teaching.addSubjects') }}</RouterLink>
+              </div>
+            </template>
+          </CCol>
         </CRow>
       </CModalBody>
       <CModalFooter>
         <CButton color="secondary" variant="ghost" @click="showForm=false">{{ t('common.cancel') }}</CButton>
-        <CButton color="success" :disabled="saving || !form.name || !form.email || !form.role" @click="saveUser">
+        <CButton color="success" :disabled="saving || optionsLoading || !form.name || !form.email || !form.role" @click="saveUser">
           <CSpinner v-if="saving" size="sm" class="me-1" />
           {{ editTarget ? t('common.saveChanges') : t('staff.add') }}
         </CButton>

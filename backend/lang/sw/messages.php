@@ -180,4 +180,6 @@ return [
     'access_restricted' => 'Sehemu hii ya mfumo imezimwa kwa nafasi yako.',
     'fees_locked' => 'Orodha hii ya ada imefungwa. Weka nenosiri lako ili kuibadilisha.',
     'fees_confirm_required' => 'Weka tiki kuthibitisha kuwa unataka kubadilisha ada.',
+    'teacher_needs_assignment' => 'Mpe mwalimu angalau darasa moja na somo.',
+    'staff_needs_school' => 'Chagua shule anayofanyia kazi mtumishi huyu.',
 ];
