@@ -197,4 +197,11 @@ return [
     'identity_record_not_found' => 'Rekodi uliyochagua haipo katika shule hii.',
     'identity_already_registered' => 'Mtu huyu tayari amesajiliwa.',
     'identity_default_template' => 'Kiolezo chaguo-msingi hakiwezi kufutwa.',
+    'identity_no_signature' => 'Hifadhi saini yako kwanza.',
+    'identity_already_signed' => 'Kitambulisho hiki tayari kina saini.',
+    'identity_signature_invalid' => 'Hii si picha ya saini. Saini kwenye karatasi nyeupe kisha upige picha iliyo wazi.',
+    'identity_pending_title' => 'Vitambulisho vinasubiri saini yako',
+    'identity_pending_body' => 'Vitambulisho :count vinasubiri idhini yako.',
+    'identity_approved_title' => 'Vitambulisho vimeidhinishwa',
+    'identity_approved_body' => 'Vitambulisho :count vimeidhinishwa na viko tayari kuchapishwa.',
 ];

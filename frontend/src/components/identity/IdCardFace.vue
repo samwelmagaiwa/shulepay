@@ -118,7 +118,7 @@
         <div>{{ (school.address_lines || []).join(', ') }}</div>
         <div>{{ [...(school.phones || []).slice(0, 2), school.email, school.website].filter(Boolean).join('  |  ') }}</div>
       </div>
-      <div class="idc-sign"><span>{{ options.signatory_title }}</span></div>
+      <div class="idc-sign" :class="{ 'is-signed': card.signature }"><span><img v-if="card.signature" :src="card.signature" alt="" class="idc-signature" />{{ options.signatory_title }}</span></div>
     </template>
   </div>
 </template>
@@ -286,7 +286,10 @@ const date = (v) => (v ? v.slice(0, 10).split('-').reverse().join('/') : '—')
 .idc-contacts { padding: 1mm 3mm; font-size: 1.8mm; color: var(--muted); }
 .idc-contacts .idc-strong { color: var(--ink); }
 .idc-sign { display: flex; justify-content: flex-end; padding: 2.6mm 3mm 2mm; font-size: 1.7mm; color: var(--muted); }
-.idc-sign span { border-top: 0.2mm solid #98a2b3; padding-top: 0.5mm !important; min-width: 24mm; text-align: center; }
+.idc-sign span { position: relative; border-top: 0.2mm solid #98a2b3; padding-top: 0.5mm !important; min-width: 24mm; text-align: center; }
+/* The signature sits on the line, in room made for it above. */
+.idc-sign.is-signed { padding-top: 6mm; }
+.idc-signature { position: absolute; left: 0; right: 0; bottom: 100%; margin: 0 auto; max-width: 24mm; height: 5.5mm; object-fit: contain; object-position: bottom; }
 .idc--portrait .idc-back { flex-direction: column; align-items: center; }
 .idc--portrait .idc-back-text { flex: initial; width: 100%; }
 .idc--portrait .idc-contacts { text-align: center; }

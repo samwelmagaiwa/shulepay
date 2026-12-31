@@ -921,6 +921,7 @@ export default {
     schoolRequired:     'Tafadhali chagua shule',
   },
   identity: {
+    signature: { title: 'Saini yangu', upload: 'Picha ya saini yako kwenye karatasi nyeupe' },
     tabs: {
       dashboard: 'Dashibodi',
       directory: 'Orodha na kadi',
@@ -949,6 +950,7 @@ export default {
       none: 'Bila kadi',
     },
     events: {
+      sign: 'Imewekewa saini',
       registered: 'Amesajiliwa',
       updated: 'Imesasishwa',
       created: 'Kadi imeundwa',
@@ -975,6 +977,7 @@ export default {
     result: '{done} zimefanyika, {skipped} zimerukwa',
     bulkResult: '{created} wamesajiliwa, {remaining} wamebaki',
     actions: {
+      sign: 'Weka saini',
       register: 'Sajili utambulisho',
       bulkRegister: 'Sajili kwa wingi',
       selectPage: 'Chagua ukurasa',

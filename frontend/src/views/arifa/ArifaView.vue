@@ -2,10 +2,14 @@
 import { dateLocale } from '@/utils/dates'
 import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { useNotificationsStore } from '@/stores/notifications'
 
 const { t } = useI18n()
 const store = useNotificationsStore()
+const router = useRouter()
+// A notice about ID cards opens the list they are in.
+const CARD_STATUS = { identity_pending: 'pending_approval', identity_approved: 'approved' }
 
 function formatTime(dateStr) {
   if (!dateStr) return ''
@@ -17,6 +21,8 @@ function notifIcon(type) {
   const icons = {
     absence_alert:  '🔔',
     low_stock:      '📦',
+    identity_pending:  '🪪',
+    identity_approved: '🪪',
     payment:        '💰',
     general:        '📢',
   }
@@ -27,6 +33,7 @@ async function handleClickNotif(notif) {
   if (!notif.is_read) {
     await store.markRead(notif.id)
   }
+  if (CARD_STATUS[notif.type]) router.push({ path: '/identity', query: { status: CARD_STATUS[notif.type] } })
 }
 
 onMounted(async () => {

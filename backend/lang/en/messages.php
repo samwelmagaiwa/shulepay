@@ -197,4 +197,11 @@ return [
     'identity_record_not_found' => 'The selected record was not found in this school.',
     'identity_already_registered' => 'This person is already registered.',
     'identity_default_template' => 'The default template cannot be deleted.',
+    'identity_no_signature' => 'Save your signature first.',
+    'identity_already_signed' => 'This card is already signed.',
+    'identity_signature_invalid' => 'This is not a signature picture. Sign on white paper and take a clear photo of it.',
+    'identity_pending_title' => 'ID cards waiting for your signature',
+    'identity_pending_body' => ':count ID card(s) are waiting for your approval.',
+    'identity_approved_title' => 'ID cards approved',
+    'identity_approved_body' => ':count ID card(s) are approved and ready to print.',
 ];

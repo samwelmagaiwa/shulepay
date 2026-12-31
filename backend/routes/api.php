@@ -56,6 +56,7 @@ use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\Identity\CardController as IdentityCardController;
 use App\Http\Controllers\Identity\IdentityController;
 use App\Http\Controllers\Identity\ReportController as IdentityReportController;
+use App\Http\Controllers\Identity\SignatureController as IdentitySignatureController;
 use App\Http\Controllers\Identity\TemplateController as IdentityTemplateController;
 use App\Http\Controllers\Identity\VerifyController as IdentityVerifyController;
 use App\Http\Controllers\Inventory\InventoryController;
@@ -102,8 +103,8 @@ Route::get('/id-verify/{school}/{token}', IdentityVerifyController::class)->midd
 Route::post('auth/activate/resend', [AccountActivationController::class, 'resend'])->middleware('throttle:activation-resend');
 Route::post('auth/activate/verify', [AccountActivationController::class, 'verify'])->middleware('throttle:activation-verify');
 Route::post('auth/activate/complete', [AccountActivationController::class, 'complete'])->middleware('throttle:20,1');
-// Private uploads (student photos, supplier bills/documents, asset photos). The short-lived signature that only
-// authenticated, school-scoped responses hand out is the authorization, so the links work in <img> and new tabs.
+// Private uploads (student photos, supplier bills/documents, asset photos). A short-lived signed link that only
+// authenticated, school-scoped responses hand out, and that only opens for the person it was made for.
 Route::get('files/{path}', [PrivateFileController::class, 'show'])
     ->where('path', '.*')
     ->middleware(['signed:relative', 'throttle:private-files'])
@@ -280,8 +281,14 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('cards/{card}/replace', [IdentityCardController::class, 'replace'])->whereNumber('card');
             Route::post('cards/{action}', [IdentityCardController::class, 'act'])->whereIn('action', ['submit', 'activate', 'lost']);
         });
+        // A head of school's own signature, for the cards that head signs.
+        Route::middleware('role:'.UserRole::guard(UserRole::schoolHeads()))->group(function () {
+            Route::get('signature', [IdentitySignatureController::class, 'show']);
+            Route::post('signature', [IdentitySignatureController::class, 'store'])->middleware('throttle:10,1');
+            Route::delete('signature', [IdentitySignatureController::class, 'destroy']);
+        });
         Route::middleware('role:'.UserRole::guard(UserRole::identityApprovers()))->group(function () {
-            Route::post('approvals/{action}', [IdentityCardController::class, 'act'])->whereIn('action', ['approve', 'reject', 'suspend', 'reactivate', 'revoke']);
+            Route::post('approvals/{action}', [IdentityCardController::class, 'act'])->whereIn('action', ['approve', 'reject', 'sign', 'suspend', 'reactivate', 'revoke']);
             Route::post('templates', [IdentityTemplateController::class, 'store']);
             Route::put('templates/{template}', [IdentityTemplateController::class, 'update']);
             Route::delete('templates/{template}', [IdentityTemplateController::class, 'destroy']);

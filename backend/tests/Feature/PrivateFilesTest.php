@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Support\PrivateFiles;
+use App\Support\SessionCookie;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -20,6 +22,25 @@ class PrivateFilesTest extends TestCase
         parent::setUp();
         Storage::fake('local');
         Storage::fake('public');
+        $this->actingAs(User::factory()->create(['is_active' => true]));
+    }
+
+    public function test_a_link_opens_only_for_the_signed_in_person_it_was_made_for(): void
+    {
+        $path = PrivateFiles::store(UploadedFile::fake()->image('kid.jpg'), 'student-photos');
+        $url = PrivateFiles::url($path);
+        $owner = auth()->user();
+
+        auth()->forgetGuards();
+        $this->get($url, ['Accept' => 'application/json'])->assertStatus(401);
+        $this->assertNull(PrivateFiles::url($path), 'no address is handed to a visitor');
+
+        $other = User::factory()->create(['is_active' => true]);
+        $this->actingAs($other)->get($url, ['Accept' => 'application/json'])->assertStatus(401);
+        $this->actingAs($other)->get(str_replace('by='.$owner->id, 'by='.$other->id, $url))->assertForbidden();
+
+        auth()->forgetGuards();
+        $this->withUnencryptedCookie(SessionCookie::NAME, $owner->createToken('t')->plainTextToken)->get($url)->assertOk();
     }
 
     public function test_an_upload_goes_to_the_private_disk(): void

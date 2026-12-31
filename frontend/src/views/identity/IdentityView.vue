@@ -7,7 +7,7 @@
     </div>
 
     <DashboardPanel v-if="tab === 'dashboard'" ref="dashboard" :can-manage="canManage" @register="registering = true" @open="personId = $event" @open-status="openStatus" />
-    <DirectoryPanel v-else-if="tab === 'directory'" ref="directory" :can-manage="canManage" :can-approve="canApprove" :initial-status="status"
+    <DirectoryPanel v-else-if="tab === 'directory'" ref="directory" :can-manage="canManage" :can-approve="canApprove" :can-sign="canSign" :initial-status="status"
                     @register="registering = true" @open="personId = $event" @print="print" />
     <TemplatesPanel v-else-if="tab === 'templates' && templates.length" :templates="templates" :can-approve="canApprove" @changed="loadTemplates" />
     <ReportsPanel v-else-if="tab === 'reports'" />
@@ -20,7 +20,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import DashboardPanel from '@/components/identity/DashboardPanel.vue'
 import DirectoryPanel from '@/components/identity/DirectoryPanel.vue'
@@ -32,7 +33,7 @@ import PersonModal from '@/components/identity/PersonModal.vue'
 import CardPrint from '@/components/identity/CardPrint.vue'
 import identity from '@/services/identity'
 import { useAuthStore } from '@/stores/auth'
-import { canApproveIdentity, canManageIdentity } from '@/utils/identityRoles'
+import { canApproveIdentity, canManageIdentity, canSignIdentity } from '@/utils/identityRoles'
 import { useNotify } from '@/composables/useNotify'
 
 const TABS = ['dashboard', 'directory', 'templates', 'reports', 'audit']
@@ -42,6 +43,8 @@ const auth = useAuthStore()
 const notify = useNotify()
 const canManage = computed(() => canManageIdentity(auth.role))
 const canApprove = computed(() => canApproveIdentity(auth.role))
+const canSign = computed(() => canSignIdentity(auth.role))
+const route = useRoute()
 
 const tab = ref('dashboard')
 const status = ref('')
@@ -91,4 +94,6 @@ async function loadTemplates() {
   }
 }
 onMounted(loadTemplates)
+// A notice about cards opens the list they are in.
+watch(() => route.query.status, (value) => { if (['pending_approval', 'approved'].includes(value)) openStatus(value) }, { immediate: true })
 </script>

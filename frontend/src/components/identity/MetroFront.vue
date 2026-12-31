@@ -73,6 +73,7 @@
       </g>
     </g>
     <g :transform="layout.sign" text-anchor="middle" fill="#16181d">
+      <image v-if="card.signature" :href="card.signature" x="-100" y="-62" width="200" height="60" preserveAspectRatio="xMidYMax meet" />
       <line x1="-105" y1="0" x2="105" y2="0" stroke="#667085" stroke-width="1.500" />
       <text v-if="options.signatory_name" y="26" font-size="21" font-weight="800" v-bind="fit(options.signatory_name, 21, 220)">{{ options.signatory_name }}</text>
       <text :y="options.signatory_name ? 48 : 24" font-size="18" v-bind="fit(options.signatory_title || '', 18, 220, 0.55)">{{ options.signatory_title }}</text>

@@ -123,18 +123,23 @@ class PrivateFiles
         return $file->store($folder, self::disk());
     }
 
-    /** A relative signed link (no host in the signature, so it survives the proxies in front of the app). */
+    /**
+     * A relative signed link (no host in the signature, so it survives the proxies in front of the app) that opens
+     * only for the signed-in person it was made for; null for a visitor.
+     */
     public static function url(?string $path): ?string
     {
-        if (! $path || ! self::isAllowed($path)) {
+        $viewer = auth()->id();
+        if (! $viewer || ! $path || ! self::isAllowed($path)) {
             return null;
         }
+        $parameters = ['path' => $path, 'by' => $viewer];
 
         if (! self::expiryEnabled()) {
-            return URL::signedRoute('private-files.show', ['path' => $path], absolute: false);
+            return URL::signedRoute('private-files.show', $parameters, absolute: false);
         }
 
-        return URL::temporarySignedRoute('private-files.show', now()->addMinutes(self::linkMinutes()), ['path' => $path], absolute: false);
+        return URL::temporarySignedRoute('private-files.show', now()->addMinutes(self::linkMinutes()), $parameters, absolute: false);
     }
 
     /** Remove a file wherever it is: an upload from before the move may still sit on the public disk. */

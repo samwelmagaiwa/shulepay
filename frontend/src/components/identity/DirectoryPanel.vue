@@ -11,6 +11,7 @@
         <CButton color="primary" size="sm" @click="$emit('register')">＋ {{ t('identity.actions.register') }}</CButton>
         <CButton color="secondary" variant="outline" size="sm" @click="bulk.visible = true">👥 {{ t('identity.actions.bulkRegister') }}</CButton>
       </template>
+      <CButton v-if="canSign" color="secondary" variant="outline" size="sm" @click="signature = true">🖋 {{ t('identity.signature.title') }}</CButton>
     </template>
     <template #filters>
       <CFormSelect v-model="filters.category" @update:modelValue="load(1)">
@@ -54,6 +55,8 @@
     </template>
   </XGrid>
 
+  <SignatureModal v-if="canSign" :visible="signature" @close="signature = false" />
+
   <CModal :visible="bulk.visible" @close="bulk.visible = false">
     <CModalHeader><CModalTitle>{{ t('identity.actions.bulkRegister') }}</CModalTitle></CModalHeader>
     <CModalBody>
@@ -89,12 +92,13 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import XBar from '@/components/XBar.vue'
 import XGrid from '@/components/XGrid.vue'
+import SignatureModal from '@/components/identity/SignatureModal.vue'
 import api from '@/services/api'
 import identity from '@/services/identity'
 import { CATEGORIES, STATUS_PILL } from '@/utils/identityRoles'
 import { useNotify } from '@/composables/useNotify'
 
-const props = defineProps({ canManage: Boolean, canApprove: Boolean, initialStatus: { type: String, default: '' } })
+const props = defineProps({ canManage: Boolean, canApprove: Boolean, canSign: Boolean, initialStatus: { type: String, default: '' } })
 const emit = defineEmits(['register', 'open', 'print', 'changed'])
 
 const { t } = useI18n()
@@ -109,6 +113,7 @@ const perPage = ref('20')
 const checked = ref([])
 const classes = ref([])
 const filters = reactive({ category: '', school_class_id: '', search: '', status: props.initialStatus })
+const signature = ref(false)
 const bulk = reactive({ visible: false, type: 'student', school_class_id: '' })
 const reason = reactive({ action: null, note: '' })
 
@@ -133,6 +138,7 @@ const actions = computed(() => [
   ...(props.canApprove ? [
     { key: 'approve', icon: '✅', from: ['pending_approval'], cls: 'is-ok' },
     { key: 'reject', icon: '↩', from: ['pending_approval'], note: true },
+    ...(props.canSign ? [{ key: 'sign', icon: '🖋', from: ['approved', 'printed', 'active'] }] : []),
     { key: 'suspend', icon: '⏸', from: ['approved', 'printed', 'active'], note: true },
     { key: 'reactivate', icon: '▶', from: ['suspended'] },
     { key: 'revoke', icon: '⛔', from: ['pending_approval', 'approved', 'printed', 'active', 'suspended', 'lost'], note: true, cls: 'is-danger' },

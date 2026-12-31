@@ -28,6 +28,9 @@ export default {
     return api.post(`/identity/${group}/${action}`, { ids, note }).then((r) => r.data)
   },
   print: (ids) => api.post('/identity/cards/print', { ids }).then((r) => r.data),
+  signature: () => api.get('/identity/signature').then((r) => r.data),
+  saveSignature: (file) => api.post('/identity/signature', ...body({ signature: file })).then((r) => r.data),
+  deleteSignature: () => api.delete('/identity/signature').then((r) => r.data),
   templates: () => api.get('/identity/templates').then((r) => r.data.data),
   saveTemplate: (t) => (t.id ? api.put(`/identity/templates/${t.id}`, t) : api.post('/identity/templates', t)).then((r) => r.data),
   deleteTemplate: (id) => api.delete(`/identity/templates/${id}`),

@@ -7,16 +7,19 @@ use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * GET /api/files/{path}?expires=..&signature=.. — serves a private upload to whoever holds a valid signed link.
- * The signature (checked by the route's `signed:relative` middleware) is the authorization: links are only
- * produced by authenticated, school-scoped API responses and stop working after private_files.link_minutes (config).
- * No bearer token is needed, so the links work in <img src> and in a new tab.
+ * GET /api/files/{path}?by=..&expires=..&signature=.. — serves a private upload.
+ * The signature (checked by the route's `signed:relative` middleware) says which file and which person the link was
+ * made for; that person also has to be signed in. The browser sends the session cookie by itself, so the links work
+ * in <img src> and in a new tab.
  */
 class PrivateFileController extends Controller
 {
     public function show(string $path): Response
     {
         abort_unless(PrivateFiles::isAllowed($path), 404);
+        $viewer = auth('sanctum')->user();
+        abort_unless($viewer && (int) $viewer->getAuthIdentifier() === request()->integer('by'), 401);
+        abort_unless($viewer->is_active, 403);
 
         $disk = PrivateFiles::diskFor($path);
         abort_unless($disk, 404);

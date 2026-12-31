@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Identity;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\Identity;
 use App\Models\IdentityCard;
+use App\Models\SchoolNotification;
 use App\Models\Student;
 use App\Services\AuditLogger;
 use App\Services\Identity\CardLifecycle;
@@ -17,6 +19,7 @@ use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 /** Card state changes, single or in bulk, and the data needed to draw a card. */
 class CardController extends Controller
@@ -47,8 +50,37 @@ class CardController extends Controller
             }
         }
         AuditLogger::log("identity.card_{$action}", null, ['cards' => $done]);
+        if ($done !== []) {
+            $this->announce($action, count($done));
+        }
 
         return response()->json(['done' => $done, 'skipped' => $skipped]);
+    }
+
+    /** Tells the head of school there are cards to sign, and the academic office that they have been signed. */
+    private function announce(string $action, int $count): void
+    {
+        [$type, $title, $body, $roles] = match ($action) {
+            'submit' => ['identity_pending', __('messages.identity_pending_title'), __('messages.identity_pending_body', ['count' => $count]), UserRole::schoolHeads()],
+            'approve' => ['identity_approved', __('messages.identity_approved_title'), __('messages.identity_approved_body', ['count' => $count]), UserRole::academicCoordinators()],
+            default => [null, null, null, []],
+        };
+        try {
+            foreach ($roles as $role) {
+                SchoolNotification::create([
+                    'school_id' => Tenant::school()?->id,
+                    'type' => $type,
+                    'title' => $title,
+                    'body' => $body,
+                    'data' => [],
+                    'recipient_role' => $role,
+                    'is_read' => false,
+                ]);
+            }
+        } catch (Throwable $e) {
+            // The cards have already moved on; a failed notice must not undo that.
+            report($e);
+        }
     }
 
     /** New card for a registered person who holds none. */
@@ -152,6 +184,8 @@ class CardController extends Controller
         $approvedContent = $card && $card->snapshot && $card->status !== 'draft';
         $details = $approvedContent ? $card->snapshot : IdentityProfile::of($identity);
         unset($details['holder_active']);
+        // The stored value is a path on the private disk; only the picture itself is sent.
+        $details['signature'] = $approvedContent ? IdentityPhoto::dataUri('local', $details['signature'] ?? null) : null;
 
         $token = $printable && $card ? $this->lifecycle->token($card) : null;
 

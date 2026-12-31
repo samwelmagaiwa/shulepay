@@ -2,6 +2,7 @@
 
 namespace App\Services\Identity;
 
+use App\Enums\UserRole;
 use App\Models\AcademicYear;
 use App\Models\Identity;
 use App\Models\IdentityCard;
@@ -24,6 +25,7 @@ class CardLifecycle
         'submit' => ['draft'],
         'approve' => ['pending_approval'],
         'reject' => ['pending_approval'],
+        'sign' => ['approved', 'printed', 'active'],
         'print' => ['approved', 'printed', 'active'],
         'activate' => ['printed'],
         'suspend' => ['approved', 'printed', 'active'],
@@ -73,7 +75,7 @@ class CardLifecycle
             if (! in_array($from, self::ALLOWED[$action] ?? [], true)) {
                 throw new DomainException(__('messages.identity_action_not_allowed'));
             }
-            if (in_array($action, ['approve', 'print', 'activate', 'reactivate'], true)) {
+            if (in_array($action, ['approve', 'sign', 'print', 'activate', 'reactivate'], true)) {
                 $this->assertStillValid($card, $identity);
             }
 
@@ -81,6 +83,7 @@ class CardLifecycle
                 'submit' => $this->submit($card, $identity),
                 'approve' => $this->approve($card),
                 'reject' => $card->fill(['status' => 'draft', 'reason' => $note]),
+                'sign' => $this->sign($card),
                 'print' => $card->fill([
                     'status' => $from === 'active' ? 'active' : 'printed',
                     'printed_at' => now(),
@@ -136,7 +139,30 @@ class CardLifecycle
             'approved_at' => now(),
             'token_hash' => hash('sha256', $token),
             'token_encrypted' => Crypt::encryptString($token),
+            'snapshot' => $this->signed($card->snapshot ?? []),
         ]);
+    }
+
+    /** For a card approved before its head of school had saved a signature, or by somebody else. */
+    private function sign(IdentityCard $card): void
+    {
+        if (! empty($card->snapshot['signature'])) {
+            throw new DomainException(__('messages.identity_already_signed'));
+        }
+        $snapshot = $this->signed($card->snapshot ?? []);
+        if (empty($snapshot['signature'])) {
+            throw new DomainException(__('messages.identity_no_signature'));
+        }
+        $card->snapshot = $snapshot;
+    }
+
+    /** Only a head of school's signature goes on a card, and only when that head is the one acting. */
+    private function signed(array $snapshot): array
+    {
+        $user = auth()->user();
+        $signature = $user && $user->hasAnyRole(UserRole::schoolHeads()) ? IdentitySignature::copyForCard($user) : null;
+
+        return $signature ? [...$snapshot, 'signature' => $signature, 'signed_by' => $user->name] : $snapshot;
     }
 
     private function assertStillValid(IdentityCard $card, Identity $identity): void

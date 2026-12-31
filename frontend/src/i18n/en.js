@@ -931,6 +931,7 @@ export default {
     schoolRequired:     'Please select a school',
   },
   identity: {
+    signature: { title: 'My signature', upload: 'Photo of your signature on white paper' },
     tabs: {
       dashboard: 'Dashboard',
       directory: 'Directory & cards',
@@ -959,6 +960,7 @@ export default {
       none: 'No card',
     },
     events: {
+      sign: 'Signed',
       registered: 'Registered',
       updated: 'Updated',
       created: 'Card created',
@@ -985,6 +987,7 @@ export default {
     result: '{done} done, {skipped} skipped',
     bulkResult: '{created} registered, {remaining} remaining',
     actions: {
+      sign: 'Sign',
       register: 'Register identity',
       bulkRegister: 'Bulk register',
       selectPage: 'Select page',

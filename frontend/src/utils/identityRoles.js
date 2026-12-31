@@ -3,9 +3,12 @@ export const IDENTITY_VIEWERS = ['superadmin', 'owner', 'accountant', 'head_teac
 export const IDENTITY_MANAGERS = ['superadmin', 'owner', 'accountant', 'academic_pri', 'academic_sec']
 export const IDENTITY_APPROVERS = ['superadmin', 'owner', 'head_teacher', 'headmaster']
 
+export const IDENTITY_SIGNERS = ['head_teacher', 'headmaster']
+
 export const canViewIdentity = (role) => IDENTITY_VIEWERS.includes(role)
 export const canManageIdentity = (role) => IDENTITY_MANAGERS.includes(role)
 export const canApproveIdentity = (role) => IDENTITY_APPROVERS.includes(role)
+export const canSignIdentity = (role) => IDENTITY_SIGNERS.includes(role)
 
 export const CATEGORIES = ['student', 'teaching', 'administrative', 'non_teaching', 'security']
 export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']

@@ -11,6 +11,7 @@ use App\Models\IdentityEvent;
 use App\Models\IdentityTemplate;
 use App\Models\School;
 use App\Models\SchoolClass;
+use App\Models\SchoolNotification;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -442,5 +443,89 @@ class IdentityModuleTest extends TestCase
         $designs = array_column($this->call_('owner', 'GET', 'templates')->json('data'), 'design');
         $this->assertSame([], array_diff(['campus', 'prestige', 'horizon', 'academy', 'spectrum', 'emerald', 'sunset'], $designs));
         $this->call_('owner', 'DELETE', "templates/{$template['id']}")->assertStatus(422);
+    }
+
+    /** A signature written on a sheet of off-white paper, as a phone would photograph it. */
+    private function signatureSheet(bool $blank = false): UploadedFile
+    {
+        $sheet = imagecreatetruecolor(800, 400);
+        imagefill($sheet, 0, 0, imagecolorallocate($sheet, 236, 232, 224));
+        if (! $blank) {
+            imagesetthickness($sheet, 7);
+            $ink = imagecolorallocate($sheet, 35, 35, 60);
+            imageline($sheet, 200, 260, 300, 140, $ink);
+            imageline($sheet, 300, 140, 380, 270, $ink);
+            imageline($sheet, 380, 270, 600, 180, $ink);
+        }
+        ob_start();
+        imagejpeg($sheet, null, 90);
+
+        return UploadedFile::fake()->createWithContent('signature.jpg', (string) ob_get_clean());
+    }
+
+    private function stored(callable $read): mixed
+    {
+        return $read();
+    }
+
+    public function test_a_head_of_school_signs_cards_and_each_side_is_told(): void
+    {
+        $notices = fn (string $type, string $role) => $this->stored(fn () => SchoolNotification::where('type', $type)->where('recipient_role', $role)->count());
+        $signatureOf = fn (int $id) => $this->stored(fn () => IdentityCard::findOrFail($id)->snapshot['signature'] ?? null);
+        $new = fn () => $this->register($this->student())['card']['id'];
+
+        // Only a head of school has a signature here.
+        foreach (['owner', 'academic_pri', 'accountant'] as $who) {
+            $this->call_($who, 'GET', 'signature')->assertForbidden();
+            $this->call_($who, 'POST', 'signature', ['signature' => $this->signatureSheet()])->assertForbidden();
+        }
+        $this->call_('head_teacher', 'GET', 'signature')->assertOk()->assertJsonPath('signature', null);
+        $this->call_('head_teacher', 'POST', 'signature', ['signature' => $this->signatureSheet(blank: true)])->assertStatus(422)->assertJsonValidationErrors('signature');
+
+        // Submitting tells the head of school. Approved before a signature is saved: no signature on the card.
+        $early = $new();
+        $this->step('academic_pri', 'submit', $early)->assertJsonPath('done', [$early]);
+        $this->assertSame(1, $notices('identity_pending', 'head_teacher'));
+        $this->step('head_teacher', 'approve', $early)->assertJsonPath('done', [$early]);
+        $this->assertNull($signatureOf($early));
+        $this->assertSame(1, $notices('identity_approved', 'academic_pri'), 'the academic office is told');
+        $this->step('head_teacher', 'sign', $early)->assertJsonPath('done', [])->assertJsonPath('skipped.0.reason', __('messages.identity_no_signature'));
+
+        // The paper is removed: what is kept is ink on a clear background.
+        $saved = $this->call_('head_teacher', 'POST', 'signature', ['signature' => $this->signatureSheet()])->assertOk()->json('signature');
+        $this->assertStringStartsWith('data:image/png;base64,', $saved);
+        $image = imagecreatefromstring(base64_decode(substr($saved, 22)));
+        $this->assertLessThanOrEqual(600, imagesx($image));
+        $alphas = [];
+        for ($x = 0; $x < imagesx($image); $x++) {
+            for ($y = 0; $y < imagesy($image); $y++) {
+                $alphas[] = (imagecolorat($image, $x, $y) >> 24) & 127;
+            }
+        }
+        $this->assertSame(127, max($alphas), 'paper is transparent');
+        $this->assertLessThan(20, min($alphas), 'ink is solid');
+
+        // An earlier card can now be signed, once; managers cannot do it for the head.
+        $this->call_('academic_pri', 'POST', 'approvals/sign', ['ids' => [$early]])->assertForbidden();
+        $this->step('owner', 'sign', $early)->assertJsonPath('done', []);
+        $this->step('head_teacher', 'sign', $early)->assertJsonPath('done', [$early]);
+        $this->step('head_teacher', 'sign', $early)->assertJsonPath('skipped.0.reason', __('messages.identity_already_signed'));
+        $printed = $this->printCard($early)->assertOk();
+        $this->assertStringStartsWith('data:image/png', $printed->json('cards.0.signature'));
+
+        // From now on approving signs; somebody else approving never puts the head's signature on a card.
+        $signed = $new();
+        $this->step('academic_pri', 'submit', $signed);
+        $this->step('head_teacher', 'approve', $signed);
+        $this->assertNotNull($signatureOf($signed));
+        $unsigned = $new();
+        $this->step('academic_pri', 'submit', $unsigned);
+        $this->step('owner', 'approve', $unsigned);
+        $this->assertNull($signatureOf($unsigned));
+        $this->assertNull($this->printCard($unsigned)->json('cards.0.signature'));
+
+        // Removing the saved signature leaves signed cards as they were.
+        $this->call_('head_teacher', 'DELETE', 'signature')->assertOk()->assertJsonPath('signature', null);
+        $this->assertStringStartsWith('data:image/png', $this->printCard($signed)->json('cards.0.signature'));
     }
 }
