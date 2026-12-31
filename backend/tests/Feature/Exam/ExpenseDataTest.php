@@ -21,6 +21,8 @@ class ExpenseDataTest extends ExamTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Mid-month: SQLite compares dates as text, so on the last day "this month" would miss today.
+        $this->travelTo(now()->startOfMonth()->addDays(14));
 
         $this->fuel = ExpenseCategory::create(['school_id' => $this->school->id, 'name' => 'Fuel', 'type' => 'operational']);
         $this->food = ExpenseCategory::create(['school_id' => $this->school->id, 'name' => 'Food', 'type' => 'operational']);
