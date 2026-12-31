@@ -15,9 +15,23 @@ use Illuminate\Validation\ValidationException;
  */
 class StudentPhoto
 {
+    /** Largest file a user may choose, 2 MB; the browser checks the same figure (utils/photo.js). */
+    public const RULE = 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048';
+
     private const MAX_PIXELS = 25_000_000;
 
     private const MAX_SIDE = 1000;
+
+    /** @return array<string, string> what the user reads when the file is refused */
+    public static function messages(): array
+    {
+        return [
+            'photo.max' => __('messages.photo_too_large'),
+            'photo.uploaded' => __('messages.photo_too_large'),
+            'photo.mimes' => __('messages.photo_wrong_type'),
+            'photo.file' => __('messages.photo_wrong_type'),
+        ];
+    }
 
     public static function store(UploadedFile $file): string
     {

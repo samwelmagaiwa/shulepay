@@ -13,6 +13,7 @@ use App\Services\Identity\CardLifecycle;
 use App\Services\Identity\IdentityPhoto;
 use App\Services\Identity\IdentityProfile;
 use App\Support\NameSearch;
+use App\Support\StudentPhoto;
 use App\Support\Tenant;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
@@ -253,8 +254,8 @@ class IdentityController extends Controller
             'house' => 'nullable|string|max:40',
             'emergency_name' => 'nullable|string|max:120',
             'emergency_phone' => ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9 ()\-]{7,20}$/'],
-            'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:4096',
-        ]);
+            'photo' => StudentPhoto::RULE,
+        ], StudentPhoto::messages());
     }
 
     /** The record must exist in this school and not be registered yet. */

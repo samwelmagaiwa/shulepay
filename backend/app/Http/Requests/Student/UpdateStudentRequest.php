@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Student;
 
+use App\Support\StudentPhoto;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateStudentRequest extends FormRequest
@@ -54,11 +55,16 @@ class UpdateStudentRequest extends FormRequest
             'street' => 'nullable|string|max:100',
             'place' => 'nullable|string|max:100',
             // Photo
-            'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:8192',
+            'photo' => StudentPhoto::RULE,
             // Notes
             'notes' => 'nullable|string',
             // Enrollment update
             'school_class_id' => 'sometimes|exists:school_classes,id',
         ];
+    }
+
+    public function messages(): array
+    {
+        return StudentPhoto::messages();
     }
 }

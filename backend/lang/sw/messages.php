@@ -184,6 +184,8 @@ return [
     'staff_needs_school' => 'Chagua shule anayofanyia kazi mtumishi huyu.',
     'identity_select_school' => 'Chagua shule kwanza.',
     'identity_photo_invalid' => 'Picha lazima iwe JPG, PNG au WEBP yenye ukubwa wa kawaida.',
+    'photo_too_large' => 'Picha ni kubwa kuliko MB 2. Tafadhali chagua picha ndogo zaidi.',
+    'photo_wrong_type' => 'Tafadhali chagua picha ya JPG, PNG au WEBP.',
     'identity_has_open_card' => 'Mtu huyu tayari ana kadi. Ibadilishe badala ya kutoa ya pili.',
     'identity_action_not_allowed' => 'Kitendo hiki hakiruhusiwi kwa hali ya sasa ya kadi.',
     'identity_holder_inactive' => 'Mwenye kadi hayuko tena shuleni.',

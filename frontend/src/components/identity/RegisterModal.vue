@@ -60,6 +60,7 @@
           <CCol md="6">
             <label class="form-label">{{ t('identity.fields.photo') }} <span v-if="picked?.has_photo" class="xg-pill xg-pill--green">✓</span></label>
             <input ref="file" type="file" class="form-control" accept="image/jpeg,image/png,image/webp" @change="choosePhoto" />
+            <div v-if="photoError" class="text-danger small mt-1" role="alert">{{ photoError }}</div>
           </CCol>
           <CCol md="6"><CFormInput v-model="form.valid_until" type="date" :min="tomorrow" :label="t('identity.card.validUntil')" /></CCol>
         </CRow>
@@ -85,7 +86,7 @@ import { useI18n } from 'vue-i18n'
 import CardPreview from './CardPreview.vue'
 import identity from '@/services/identity'
 import { readPhoto, typedFace } from '@/utils/identityFace'
-import { preparePhoto } from '@/utils/photo'
+import { photoProblem, preparePhoto } from '@/utils/photo'
 import { BLOOD_GROUPS, CATEGORIES } from '@/utils/identityRoles'
 
 const props = defineProps({ visible: Boolean, templates: { type: Array, default: () => [] } })
@@ -105,6 +106,7 @@ const error = ref('')
 const file = ref(null)
 const draft = ref(null)
 const photoUri = ref('')
+const photoError = ref('')
 const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
 
 // Only non-teaching and security workers may exist without a staff record.
@@ -138,8 +140,10 @@ function clearPick() {
 }
 async function choosePhoto(event) {
   const file = event.target.files[0] || null
-  // A file the browser cannot read goes as it is, so the server can say what is wrong with it.
-  form.photo = file && (await preparePhoto(file) || file)
+  photoError.value = file ? photoProblem(file, t) : ''
+  if (photoError.value) event.target.value = ''
+  // A damaged file goes as it is, so the server can say what is wrong with it.
+  form.photo = file && !photoError.value ? (await preparePhoto(file) || file) : null
   photoUri.value = await readPhoto(form.photo)
 }
 
@@ -185,6 +189,7 @@ watch(() => props.visible, (open) => {
   Object.assign(search, { value: '' })
   error.value = ''
   photoUri.value = ''
+  photoError.value = ''
   draft.value = null
   clearPick()
 })

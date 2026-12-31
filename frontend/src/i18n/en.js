@@ -1,4 +1,8 @@
 export default {
+  photoUpload: {
+    tooLarge: 'This photo is {size} MB. The maximum is 2 MB.',
+    wrongType: 'Please choose a JPG, PNG or WEBP photo.',
+  },
   nav: {
     identity: 'Identity Manager',
     myClasses: 'My Classes',
@@ -803,7 +807,7 @@ export default {
     discount:        'Discount',
     save:            'Save Student',
     uploadPhoto:     'Upload Photo',
-    photoHint:       'JPG or PNG',
+    photoHint:       'JPG or PNG, max 2 MB',
     docsSection:     'Identification Documents',
     religion:        'Religion / Faith',
     religions: {
@@ -885,7 +889,6 @@ export default {
     chargedLabel: '💰 Charged',
     paidLabel: '✅ Paid',
     outstandingLabel: '⚠️ Outstanding',
-    photoTooLarge: 'This file cannot be read as a photo. Choose a JPG or PNG.',
     switchToNewWarning: '⚠️ WARNING!\n\nYou are switching to "New Student" mode.\n\nThis will:\n✗ Remove all payment history entries\n✗ Enable "Generate First Invoice"\n✗ Return to Step 5\n\nMost students are existing (migrating from books).\n\nContinue?',
   },
   terms: {

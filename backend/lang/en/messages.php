@@ -184,6 +184,8 @@ return [
     'staff_needs_school' => 'Choose the school this person works at.',
     'identity_select_school' => 'Choose a school first.',
     'identity_photo_invalid' => 'The photo must be a JPG, PNG or WEBP image of a reasonable size.',
+    'photo_too_large' => 'The photo is larger than 2 MB. Please choose a smaller one.',
+    'photo_wrong_type' => 'Please choose a JPG, PNG or WEBP photo.',
     'identity_has_open_card' => 'This person already has a card. Replace it instead of issuing a second one.',
     'identity_action_not_allowed' => 'This action is not allowed for the card in its current status.',
     'identity_holder_inactive' => 'The holder is no longer active in the school.',

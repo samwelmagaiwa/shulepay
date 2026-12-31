@@ -85,7 +85,11 @@ class StudentPhotoTest extends TestCase
         $this->assertNull($student->fresh()->photo);
         Storage::disk(self::DISK)->assertMissing($second);
 
-        $save(['photo' => UploadedFile::fake()->create('huge.jpg', 9000, 'image/jpeg')])->assertStatus(422);
-        $save(['photo' => UploadedFile::fake()->create('cv.pdf', 10, 'application/pdf')])->assertStatus(422);
+        // Over 2 MB or not a photo: refused, with a message that says why.
+        $save(['photo' => UploadedFile::fake()->create('huge.jpg', 2049, 'image/jpeg')])
+            ->assertStatus(422)->assertJsonPath('errors.photo.0', __('messages.photo_too_large'));
+        $save(['photo' => UploadedFile::fake()->create('cv.pdf', 10, 'application/pdf')])
+            ->assertStatus(422)->assertJsonPath('errors.photo.0', __('messages.photo_wrong_type'));
+        $this->assertNull($student->fresh()->photo);
     }
 }

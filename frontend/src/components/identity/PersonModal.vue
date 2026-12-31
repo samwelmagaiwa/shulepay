@@ -44,6 +44,7 @@
               <CCol sm="6">
                 <label class="form-label">{{ t('identity.fields.photo') }}</label>
                 <input type="file" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp" @change="choosePhoto" />
+                <div v-if="photoError" class="text-danger small mt-1" role="alert">{{ photoError }}</div>
               </CCol>
               <CCol xs="12" class="text-end"><CButton color="primary" variant="outline" size="sm" type="submit" :disabled="busy">{{ t('common.save') }}</CButton></CCol>
             </CRow>
@@ -70,7 +71,7 @@ import XGrid from '@/components/XGrid.vue'
 import identity from '@/services/identity'
 import { BLOOD_GROUPS, STATUS_PILL } from '@/utils/identityRoles'
 import { readPhoto, typedFace } from '@/utils/identityFace'
-import { preparePhoto } from '@/utils/photo'
+import { photoProblem, preparePhoto } from '@/utils/photo'
 import { useNotify } from '@/composables/useNotify'
 
 const props = defineProps({
@@ -88,6 +89,7 @@ const person = ref(null)
 const face = ref(null)
 const busy = ref(false)
 const photo = ref(null)
+const photoError = ref('')
 const replaceReason = ref('lost')
 const photoUri = ref('')
 const form = reactive({})
@@ -115,8 +117,10 @@ const eventColumns = computed(() => [
 
 async function choosePhoto(event) {
   const file = event.target.files[0] || null
-  // A file the browser cannot read goes as it is, so the server can say what is wrong with it.
-  photo.value = file && (await preparePhoto(file) || file)
+  photoError.value = file ? photoProblem(file, t) : ''
+  if (photoError.value) event.target.value = ''
+  // A damaged file goes as it is, so the server can say what is wrong with it.
+  photo.value = file && !photoError.value ? (await preparePhoto(file) || file) : null
 }
 
 async function load() {

@@ -77,8 +77,6 @@
     "Opening balance cannot be negative.": "Salio la kuanzia haliwezi kuwa hasi.",
     "Opening balance must be a number.": "Salio la kuanzia lazima liwe namba.",
     "Payments for invoice :number would exceed its total.": "Malipo ya ankara :number yangezidi jumla yake.",
-    "Photo must be an image file (JPG, PNG, etc.).": "Picha lazima iwe faili la picha (JPG, PNG, n.k.).",
-    "Photo must not exceed 8 MB.": "Picha isizidi MB 8.",
     "Please select a class.": "Tafadhali chagua darasa.",
     "Please select a gender.": "Tafadhali chagua jinsia.",
     "Please select a school.": "Tafadhali chagua shule.",

@@ -1,4 +1,8 @@
 export default {
+  photoUpload: {
+    tooLarge: 'Picha hii ni MB {size}. Isizidi MB 2.',
+    wrongType: 'Tafadhali chagua picha ya JPG, PNG au WEBP.',
+  },
   nav: {
     identity: 'Vitambulisho',
     myClasses: 'Madarasa Yangu',
@@ -793,7 +797,7 @@ export default {
     discount:        'Punguzo',
     save:            'Hifadhi Mwanafunzi',
     uploadPhoto:     'Pakia Picha',
-    photoHint:       'JPG au PNG',
+    photoHint:       'JPG au PNG, isizidi MB 2',
     docsSection:     'Nyaraka za Utambulisho',
     religion:        'Dini / Imani',
     religions: {
@@ -875,7 +879,6 @@ export default {
     chargedLabel: '💰 Imetozwa',
     paidLabel: '✅ Imelipwa',
     outstandingLabel: '⚠️ Inadaiwa',
-    photoTooLarge: 'Faili hili halisomeki kama picha. Chagua JPG au PNG.',
     switchToNewWarning: '⚠️ ONYO!\n\nUnabadilisha kwenda hali ya "Mwanafunzi Mpya".\n\nHii itafanya yafuatayo:\n✗ Kuondoa rekodi zote za historia ya malipo\n✗ Kuwasha "Tengeneza Ankara ya Kwanza"\n✗ Kurudi Hatua ya 5\n\nWanafunzi wengi ni wa zamani (wanahamishwa kutoka kwenye vitabu).\n\nEndelea?',
   },
   terms: {
