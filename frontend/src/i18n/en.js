@@ -1,6 +1,6 @@
 export default {
   photoUpload: {
-    tooLarge: 'This photo is {size} MB. The maximum is 2 MB.',
+    tooLarge: 'This photo is {size} MB. The maximum is 25 MB.',
     wrongType: 'Please choose a JPG, PNG or WEBP photo.',
   },
   nav: {
@@ -807,7 +807,7 @@ export default {
     discount:        'Discount',
     save:            'Save Student',
     uploadPhoto:     'Upload Photo',
-    photoHint:       'JPG or PNG, max 2 MB',
+    photoHint:       'JPG or PNG',
     docsSection:     'Identification Documents',
     religion:        'Religion / Faith',
     religions: {

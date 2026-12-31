@@ -20,7 +20,7 @@ class StudentPhoto
 
     private const MAX_PIXELS = 25_000_000;
 
-    private const MAX_SIDE = 1000;
+    private const MAX_SIDE = 1200;
 
     /** @return array<string, string> what the user reads when the file is refused */
     public static function messages(): array
@@ -56,7 +56,7 @@ class StudentPhoto
         imagecopyresampled($target, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
 
         ob_start();
-        imagejpeg($target, null, 86);
+        imagejpeg($target, null, 90);
         $path = 'student-photos/'.Str::random(40).'.jpg';
         if (! Storage::disk(PrivateFiles::disk())->put($path, (string) ob_get_clean())) {
             self::reject();

@@ -32,7 +32,7 @@ class StudentPhotoTest extends TestCase
         $path = StudentPhoto::store(UploadedFile::fake()->image('phone.jpg', 3000, 2000));
 
         [$width, $height, $type] = getimagesizefromstring(Storage::disk(self::DISK)->get($path));
-        $this->assertSame([1000, 667, IMAGETYPE_JPEG], [$width, $height, $type]);
+        $this->assertSame([1200, 800, IMAGETYPE_JPEG], [$width, $height, $type]);
         $this->assertStringStartsWith('student-photos/', $path);
     }
 

@@ -144,7 +144,7 @@
             </div>
             <label class="btn btn-outline-primary btn-sm w-100" style="cursor:pointer;">
               📷 {{ t('students.uploadPhoto') }}
-              <input type="file" accept="image/*" class="d-none" @change="onPhotoChange" ref="photoInput" />
+              <input type="file" accept="image/jpeg,image/png,image/webp" class="d-none" @change="onPhotoChange" ref="photoInput" />
             </label>
             <div class="text-muted mt-1" style="font-size:.7rem;">{{ t('students.photoHint') }}</div>
             <div v-if="photoError" class="text-danger small mt-1 text-center" role="alert">{{ photoError }}</div>
