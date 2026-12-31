@@ -224,6 +224,35 @@ class IdentityModuleTest extends TestCase
         $this->assertSame(now()->addYear()->toDateString(), substr($identity['card']['valid_until'], 0, 10));
     }
 
+    public function test_the_card_can_be_previewed_before_registering_without_saving_anything(): void
+    {
+        $mine = $this->student();
+        $theirs = $this->student($this->secondary);
+
+        $draft = $this->call_('owner', 'GET', "draft?category=student&student_id={$mine->id}")->assertOk();
+        $this->assertSame('Asha Juma', $draft->json('card.full_name'));
+        $this->assertStringStartsWith('data:image/', $draft->json('card.photo'));
+        $this->assertNull($draft->json('card.verify_path'));
+        $this->assertNotEmpty($draft->json('card.valid_until'));
+        $this->assertSame(0, Identity::allSchools()->count());
+
+        // Another school's pupil cannot be previewed, and neither can nonsense or an outsider to the module.
+        $this->call_('owner', 'GET', "draft?category=student&student_id={$theirs->id}")->assertNotFound();
+        $this->call_('owner', 'GET', 'draft?category=nobody')->assertStatus(422);
+        $this->call_('head_teacher', 'GET', "draft?category=student&student_id={$mine->id}")->assertForbidden();
+    }
+
+    public function test_a_draft_left_past_its_date_is_redated_when_submitted(): void
+    {
+        $identity = $this->register($this->student());
+        $card = $identity['card']['id'];
+        $this->card($card)->update(['valid_until' => now()->subDay()]);
+
+        $this->assertSame([$card], $this->step('owner', 'submit', $card)->json('done'));
+        $this->assertTrue($this->card($card)->valid_until->isFuture());
+        $this->assertSame([$card], $this->step('owner', 'approve', $card)->json('done'));
+    }
+
     public function test_only_the_right_roles_can_look_prepare_and_approve(): void
     {
         $identity = $this->register($this->student());

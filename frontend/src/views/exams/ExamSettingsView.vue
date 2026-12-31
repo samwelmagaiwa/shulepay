@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ExamClassesTab from '@/components/exams/ExamClassesTab.vue'
+import { menuPlacement } from '@/utils/menu'
 import SupBar from '@/components/SupBar.vue'
 import SupCards from '@/components/SupCards.vue'
 import ExamTeachersTab from '@/components/exams/ExamTeachersTab.vue'
@@ -18,6 +19,7 @@ const notify = useNotify()
 const { flow, afterSetupStep } = useExamFlow()
 
 // ?tab= lets the setup guide on the exam list open the step that comes next.
+const classesTab = ref(null)
 const TABS = ['classes', 'subjects', 'classSubjects', 'teachers', 'grading']
 const tab = ref(TABS.includes(route.query.tab) ? route.query.tab : 'classes')
 const loading = ref(true)
@@ -206,44 +208,48 @@ onMounted(async () => {
 
     <SupBar v-model="tab" :tabs="tabList">
       <CButton color="secondary" variant="outline" @click="router.push('/mitihani')">‹ {{ t('exams.backToExams') }}</CButton>
+      <CButton v-if="tab === 'classes'" color="success" @click="classesTab?.openForm()">＋ {{ t('exams.classes.add') }}</CButton>
+      <CButton v-if="tab === 'subjects'" color="success" @click="openSubjectForm()">＋ {{ t('exams.settings.addSubject') }}</CButton>
     </SupBar>
 
     <div v-if="loading" class="text-center py-5"><CSpinner color="primary" /></div>
 
     <!-- Classes -->
-    <ExamClassesTab v-else-if="tab === 'classes'" @changed="onClassesChanged" />
+    <ExamClassesTab v-else-if="tab === 'classes'" ref="classesTab" @changed="onClassesChanged" />
 
     <!-- Teachers -->
     <ExamTeachersTab v-else-if="tab === 'teachers'" :classes="classes" :subjects="activeSubjects" @saved="afterSetupStep('teachers')" />
 
     <!-- Subjects -->
     <CCard v-else-if="tab === 'subjects'">
-      <CCardBody>
-        <div class="d-flex justify-content-end mb-3">
-          <CButton color="primary" @click="openSubjectForm()">＋ {{ t('exams.settings.addSubject') }}</CButton>
-        </div>
+      <CCardBody class="p-0">
         <div v-if="!subjects.length" class="text-center text-body-secondary py-4">{{ t('exams.settings.noSubjects') }}</div>
-        <CTable v-else responsive hover align="middle" class="mb-0">
-          <CTableHead>
+        <CTable v-else responsive hover align="middle" class="sup-grid mb-0">
+          <CTableHead class="table-light">
             <CTableRow>
               <CTableHeaderCell>{{ t('exams.settings.subjectName') }}</CTableHeaderCell>
               <CTableHeaderCell>{{ t('exams.settings.subjectCode') }}</CTableHeaderCell>
               <CTableHeaderCell class="text-center">{{ t('exams.settings.classesUsing') }}</CTableHeaderCell>
               <CTableHeaderCell>{{ t('exams.list.status') }}</CTableHeaderCell>
-              <CTableHeaderCell></CTableHeaderCell>
+              <CTableHeaderCell class="text-center sup-actions">{{ t('exams.list.actions') }}</CTableHeaderCell>
             </CTableRow>
           </CTableHead>
           <CTableBody>
-            <CTableRow v-for="s in subjects" :key="s.id">
+            <CTableRow v-for="(s, i) in subjects" :key="s.id">
               <CTableDataCell class="fw-semibold">{{ s.name }}</CTableDataCell>
               <CTableDataCell>{{ s.code || '—' }}</CTableDataCell>
               <CTableDataCell class="text-center">{{ s.classes_count }}</CTableDataCell>
               <CTableDataCell>
                 <CBadge :color="s.is_active ? 'success' : 'secondary'">{{ s.is_active ? t('exams.settings.active') : t('exams.settings.inactive') }}</CBadge>
               </CTableDataCell>
-              <CTableDataCell class="text-end">
-                <CButton size="sm" color="secondary" variant="ghost" @click="openSubjectForm(s)">✏️</CButton>
-                <CButton size="sm" color="danger" variant="ghost" @click="removeSubject(s)">🗑️</CButton>
+              <CTableDataCell class="text-center sup-actions">
+                <CDropdown :placement="menuPlacement(i, subjects.length)">
+                  <CDropdownToggle color="secondary" variant="outline" :caret="false" class="sup-dots" :aria-label="t('exams.list.actions')">⋮</CDropdownToggle>
+                  <CDropdownMenu>
+                    <CDropdownItem @click="openSubjectForm(s)">{{ t('examx.list.edit') }}</CDropdownItem>
+                    <CDropdownItem class="text-danger" @click="removeSubject(s)">{{ t('examx.list.delete') }}</CDropdownItem>
+                  </CDropdownMenu>
+                </CDropdown>
               </CTableDataCell>
             </CTableRow>
           </CTableBody>

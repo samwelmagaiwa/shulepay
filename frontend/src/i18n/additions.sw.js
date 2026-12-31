@@ -140,8 +140,8 @@ export default {
       deleteMessage: '"{name}" litaondolewa. Madarasa yenye wanafunzi hayawezi kufutwa.'
     },
     teachers: {
-      hint: 'Chagua masomo anayofundisha kila mwalimu katika kila darasa. Mwalimu wa darasa anaweza kuingiza alama za haya pekee.',
-      none: 'Hakuna walimu wa darasa bado.',
+      hint: 'Chagua masomo anayofundisha kila mwalimu katika kila darasa. Mwalimu wa darasa anaweza kuingiza alama za haya pekee; wakuu na waratibu hawazuiliwi.',
+      none: 'Hakuna walimu bado.',
       assigned: '{count} waliopangiwa',
       save: 'Hifadhi mgawo',
       noSubjects: 'Lipe darasa hili masomo kwanza (kichupo cha Masomo ya darasa).'

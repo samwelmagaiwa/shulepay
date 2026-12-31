@@ -1,10 +1,13 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '@/services/api'
 import { useNotify } from '@/composables/useNotify'
 import { getRoleLabel } from '@/utils/roles'
 import { moduleLabel, permissionLabel } from '@/utils/permissions'
+import XStats from '@/components/XStats.vue'
+import XBar from '@/components/XBar.vue'
+import XGrid from '@/components/XGrid.vue'
 
 const { t } = useI18n()
 const notify = useNotify()
@@ -70,17 +73,91 @@ const filtered = computed(() => {
 const totalActive   = computed(() => users.value.filter(u => u.is_active).length)
 const totalFrozen   = computed(() => users.value.filter(u => !u.is_active).length)
 
+// ── Grid ──────────────────────────────────────────────────────────────────────
+const page = ref(1)
+const perPage = ref('20')
+const lastPage = computed(() => Math.max(1, Math.ceil(filtered.value.length / Number(perPage.value))))
+const currentPage = computed(() => Math.min(page.value, lastPage.value))
+const pageRows = computed(() => {
+  const size = Number(perPage.value)
+  return filtered.value.slice((currentPage.value - 1) * size, currentPage.value * size)
+})
+const meta = computed(() => ({
+  total: filtered.value.length, last_page: lastPage.value, per_page: Number(perPage.value), current_page: currentPage.value,
+}))
+watch([filterSearch, filterRole, filterActive, perPage], () => { page.value = 1 })
+
+const selId = ref(null)
+// Only a row that is on screen can be acted on from the toolbar.
+const sel = computed(() => pageRows.value.find(u => u.id === selId.value) || null)
+
+const isSuperadmin = (u) => !!u.roles?.some(r => r.name === 'superadmin')
+const actions = computed(() => [
+  { key: 'edit', label: `✏️ ${t('common.edit')}`, run: openEdit },
+  { key: 'code', label: `🔑 ${t('userMgmt.activationCodeTitle')}`, run: issueActivationCode,
+    allowed: u => u.is_active && u.must_change_password && codeLoading.value !== u.id },
+  { key: 'perms', label: `🛡️ ${t('userMgmt.colPermissions')}`, run: openPermsEditor },
+  { key: 'freeze', label: `🔒 ${t('userMgmt.freezeAccountTip')}`, run: openDeactivate, danger: true,
+    allowed: u => u.is_active && !isSuperadmin(u) },
+  { key: 'unfreeze', label: `🔓 ${t('userMgmt.unfreezeAccountTip')}`, run: doReactivate, allowed: u => !u.is_active },
+  { key: 'restrict', label: `🚫 ${t('userMgmt.restrictPermissionsTip')}`, run: openRestrict, allowed: u => !isSuperadmin(u) },
+  { key: 'delete', label: `🗑️ ${t('common.delete')}`, run: u => { confirmDelete.value = u }, danger: true,
+    allowed: u => !isSuperadmin(u) },
+])
+const isAllowed = (action, user) => !action.allowed || !!action.allowed(user)
+const menuFor = (user) => actions.value.filter(a => isAllowed(a, user))
+// The toolbar offers freeze or unfreeze, whichever fits the selected user.
+const toolbarActions = computed(() =>
+  actions.value.filter(a => a.key !== (sel.value && !sel.value.is_active ? 'freeze' : 'unfreeze')))
+
+const columns = computed(() => [
+  { key: 'name', label: t('userMgmt.colUser'), w: 'minmax(190px, 2.2fr)' },
+  { key: 'phone', label: t('common.phone'), w: 'minmax(105px, 1fr)' },
+  { key: 'role', label: t('userMgmt.colRole'), w: 'minmax(150px, 1.4fr)' },
+  { key: 'school', label: t('common.school'), w: 'minmax(150px, 1.5fr)', value: u => schoolName(u.school_id) },
+  { key: 'permissions', label: t('userMgmt.colPermissions'), w: 'minmax(118px, .9fr)', align: 'center' },
+  { key: 'status', label: t('common.status'), w: 'minmax(104px, .8fr)', align: 'center' },
+])
+const rowClass = (u) => (u.is_active ? '' : 'xg-row--bad')
+
+const filtersActive = computed(() => !!(filterSearch.value || filterRole.value || filterActive.value !== ''))
+function resetFilters() {
+  filterSearch.value = ''
+  filterRole.value = ''
+  filterActive.value = ''
+}
+const cards = computed(() => [
+  { label: t('userMgmt.totalUsers'), value: users.value.length, tone: 'blue' },
+  { label: t('userMgmt.active'), value: totalActive.value, tone: 'green' },
+  { label: t('userMgmt.frozen'), value: totalFrozen.value, tone: 'red' },
+  { label: t('nav.schools'), value: schools.value.length, tone: 'gray' },
+])
+
 // ── Load ──────────────────────────────────────────────────────────────────────
+// The API pages the list; search, filters and counts need all of it.
+async function fetchAllUsers() {
+  const all = []
+  let next = 1
+  let last = 1
+  do {
+    const { data } = await api.get('/superadmin/users', { params: { per_page: 200, page: next } })
+    all.push(...(data.data ?? data))
+    last = data.last_page ?? 1
+    next += 1
+  } while (next <= last)
+  return all
+}
+
 async function load() {
   loading.value = true
   error.value   = ''
   try {
-    const [usersRes, schoolsRes, rolesRes] = await Promise.all([
-      api.get('/superadmin/users'),
+    const [allUsers, schoolsRes, rolesRes] = await Promise.all([
+      fetchAllUsers(),
       api.get('/schools'),
       api.get('/superadmin/roles'),
     ])
-    users.value    = usersRes.data.data ?? usersRes.data
+    users.value    = allUsers
     schools.value  = schoolsRes.data.data ?? schoolsRes.data
     allRoles.value = rolesRes.data.roles ?? []
     allPermGrps.value = rolesRes.data.all_permissions ?? {}
@@ -322,173 +399,62 @@ function moduleActive(perms, set) { return perms.filter(p => set.has(p)).length 
 </script>
 
 <template>
-  <CContainer fluid class="py-3">
+  <CContainer fluid class="xg-page">
 
-    <!-- Header -->
-    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-      <div>
-        <h4 class="mb-0 fw-bold">{{ t('userMgmt.title') }}</h4>
-        <p class="text-muted small mb-0">{{ t('userMgmt.subtitle') }}</p>
-      </div>
-      <CButton color="success" @click="openCreate" style="min-height:44px;">{{ t('userMgmt.addUser') }}</CButton>
-    </div>
+    <XStats :cards="cards" />
 
-    <!-- Summary cards -->
-    <CRow class="g-3 mb-3">
-      <CCol xs="6" md="3">
-        <CCard class="border-0 shadow-sm">
-          <CCardBody class="p-3 text-center">
-            <div class="fw-bold fs-4">{{ users.length }}</div>
-            <div class="text-muted small">{{ t('userMgmt.totalUsers') }}</div>
-          </CCardBody>
-        </CCard>
-      </CCol>
-      <CCol xs="6" md="3">
-        <CCard class="border-0 shadow-sm" style="border-left:3px solid #198754 !important;">
-          <CCardBody class="p-3 text-center">
-            <div class="fw-bold fs-4 text-success">{{ totalActive }}</div>
-            <div class="text-muted small">{{ t('userMgmt.active') }}</div>
-          </CCardBody>
-        </CCard>
-      </CCol>
-      <CCol xs="6" md="3">
-        <CCard class="border-0 shadow-sm" style="border-left:3px solid #dc3545 !important;">
-          <CCardBody class="p-3 text-center">
-            <div class="fw-bold fs-4 text-danger">{{ totalFrozen }}</div>
-            <div class="text-muted small">{{ t('userMgmt.frozen') }}</div>
-          </CCardBody>
-        </CCard>
-      </CCol>
-      <CCol xs="6" md="3">
-        <CCard class="border-0 shadow-sm">
-          <CCardBody class="p-3 text-center">
-            <div class="fw-bold fs-4">{{ schools.length }}</div>
-            <div class="text-muted small">{{ t('nav.schools') }}</div>
-          </CCardBody>
-        </CCard>
-      </CCol>
-    </CRow>
-
-    <!-- Filters -->
-    <CRow class="g-2 mb-3">
-      <CCol md="4">
-        <CFormInput v-model="filterSearch" :placeholder="t('userMgmt.searchPlaceholder')" />
-      </CCol>
-      <CCol md="3">
+    <XBar v-model:per-page="perPage" :meta="meta" :filters-active="filtersActive" @page="p => page = p">
+      <template #actions>
+        <CButton color="success" size="sm" class="text-nowrap" @click="openCreate">{{ t('userMgmt.addUser') }}</CButton>
+      </template>
+      <template #filters>
         <CFormSelect v-model="filterRole">
           <option value="">{{ t('userMgmt.allRoles') }}</option>
           <option v-for="r in allRoles" :key="r.id" :value="r.name">{{ getRoleLabel(r.name) }}</option>
         </CFormSelect>
-      </CCol>
-      <CCol md="3">
         <CFormSelect v-model="filterActive">
           <option value="">{{ t('userMgmt.allStatus') }}</option>
           <option value="true">{{ t('userMgmt.active') }}</option>
           <option value="false">{{ t('userMgmt.frozen') }}</option>
         </CFormSelect>
-      </CCol>
-    </CRow>
+        <CFormInput v-model="filterSearch" class="xg-grow" :placeholder="t('userMgmt.searchPlaceholder')" />
+        <CButton color="secondary" variant="outline" size="sm" @click="resetFilters">{{ t('common.reset') }}</CButton>
+      </template>
+      <template #toolbar>
+        <button
+          v-for="a in toolbarActions" :key="a.key" type="button"
+          class="xg-tb-btn" :class="{ 'is-danger': a.danger }"
+          :disabled="!sel || !isAllowed(a, sel)" @click="a.run(sel)"
+        >{{ a.label }}</button>
+      </template>
+    </XBar>
 
-    <CAlert v-if="error" color="danger" dismissible @close="error=''">{{ error }}</CAlert>
-    <div v-if="loading" class="text-center py-5"><CSpinner /></div>
+    <CAlert v-if="error" color="danger" class="xg-alert" dismissible @close="error=''">{{ error }}</CAlert>
 
-    <!-- Table -->
-    <CCard v-else class="border-0 shadow-sm">
-      <CCardBody class="p-0">
-        <div class="table-responsive">
-          <CTable hover class="align-middle mb-0">
-            <CTableHead class="table-dark">
-              <CTableRow>
-                <CTableHeaderCell>{{ t('userMgmt.colUser') }}</CTableHeaderCell>
-                <CTableHeaderCell>{{ t('userMgmt.colRole') }}</CTableHeaderCell>
-                <CTableHeaderCell>{{ t('common.school') }}</CTableHeaderCell>
-                <CTableHeaderCell class="text-center">{{ t('userMgmt.colPermissions') }}</CTableHeaderCell>
-                <CTableHeaderCell class="text-center">{{ t('common.status') }}</CTableHeaderCell>
-                <CTableHeaderCell class="text-center">{{ t('common.actions') }}</CTableHeaderCell>
-              </CTableRow>
-            </CTableHead>
-            <CTableBody>
-              <CTableRow
-                v-for="u in filtered" :key="u.id"
-                :style="!u.is_active ? 'opacity:.65; background:rgba(220,53,69,.04);' : ''"
-              >
-                <CTableDataCell>
-                  <div class="fw-semibold">{{ u.name }}</div>
-                  <div class="text-muted small">{{ u.email }}</div>
-                  <div v-if="u.phone" class="text-muted" style="font-size:.75rem;">{{ u.phone }}</div>
-                </CTableDataCell>
-                <CTableDataCell>
-                  <CBadge
-                    v-for="r in u.roles" :key="r.name"
-                    :color="roleBadgeColor(r.name)"
-                    class="me-1"
-                  >{{ getRoleLabel(r.name) }}</CBadge>
-                  <span v-if="!u.roles?.length" class="text-muted">—</span>
-                </CTableDataCell>
-                <CTableDataCell>{{ schoolName(u.school_id) }}</CTableDataCell>
-                <CTableDataCell class="text-center">
-                  <CButton size="sm" color="primary" variant="ghost" @click="openPermsEditor(u)">
-                    🔑 {{ u.permissions?.length ?? 0 }}
-                  </CButton>
-                  <div v-if="u.forbidden_permissions?.length" class="mt-1">
-                    <CBadge color="danger" style="font-size:.68rem;">
-                      {{ t('userMgmt.restrictedCount', { count: u.forbidden_permissions.length }) }}
-                    </CBadge>
-                  </div>
-                </CTableDataCell>
-                <CTableDataCell class="text-center">
-                  <CBadge :color="u.is_active ? 'success' : 'danger'" class="px-3 py-1">
-                    {{ u.is_active ? t('userMgmt.statusActive') : t('userMgmt.statusFrozen') }}
-                  </CBadge>
-                  <div v-if="!u.is_active && u.deactivation_reason" class="text-muted mt-1" style="font-size:.7rem; max-width:120px; margin:0 auto; white-space:normal;">
-                    {{ u.deactivation_reason }}
-                  </div>
-                </CTableDataCell>
-                <CTableDataCell>
-                  <div class="d-flex gap-1 justify-content-center flex-wrap">
-                    <CButton size="sm" color="warning" variant="ghost" :title="t('common.edit')" @click="openEdit(u)">✏️</CButton>
-                    <CButton
-                      v-if="u.is_active && u.must_change_password"
-                      size="sm" color="info" variant="ghost"
-                      :title="t('userMgmt.activationCodeTip')"
-                      :disabled="codeLoading === u.id"
-                      @click="issueActivationCode(u)"
-                    >🔑</CButton>
-                    <CButton
-                      v-if="u.is_active && !u.roles?.some(r=>r.name==='superadmin')"
-                      size="sm" color="danger" variant="ghost"
-                      :title="t('userMgmt.freezeAccountTip')"
-                      @click="openDeactivate(u)"
-                    >🔒</CButton>
-                    <CButton
-                      v-if="!u.is_active"
-                      size="sm" color="success" variant="ghost"
-                      :title="t('userMgmt.unfreezeAccountTip')"
-                      @click="doReactivate(u)"
-                    >🔓</CButton>
-                    <CButton
-                      v-if="!u.roles?.some(r=>r.name==='superadmin')"
-                      size="sm" color="warning" variant="ghost"
-                      :title="t('userMgmt.restrictPermissionsTip')"
-                      @click="openRestrict(u)"
-                    >🚫</CButton>
-                    <CButton
-                      v-if="!u.roles?.some(r=>r.name==='superadmin')"
-                      size="sm" color="danger" variant="ghost"
-                      :title="t('userMgmt.deleteUserTip')"
-                      @click="confirmDelete = u"
-                    >🗑️</CButton>
-                  </div>
-                </CTableDataCell>
-              </CTableRow>
-              <CTableRow v-if="!filtered.length">
-                <CTableDataCell colspan="6" class="text-center text-muted py-4">{{ t('userMgmt.noUsers') }}</CTableDataCell>
-              </CTableRow>
-            </CTableBody>
-          </CTable>
-        </div>
-      </CCardBody>
-    </CCard>
+    <XGrid
+      v-model:selected-id="selId" :columns="columns" :rows="pageRows" :loading="loading" :menu="menuFor"
+      :row-class="rowClass" :min-width="900" :empty="t('userMgmt.noUsers')" @open="openEdit"
+    >
+      <template #cell-name="{ row }">
+        <div class="xg-two"><span class="xg-name">{{ row.name }}</span><span class="xg-sub">{{ row.email }}</span></div>
+      </template>
+      <template #cell-role="{ row }">
+        <CBadge v-for="r in row.roles" :key="r.name" :color="roleBadgeColor(r.name)" class="me-1">{{ getRoleLabel(r.name) }}</CBadge>
+        <span v-if="!row.roles?.length">—</span>
+      </template>
+      <template #cell-permissions="{ row }">
+        <button type="button" class="xg-tb-btn" @click.stop="openPermsEditor(row)">🔑 {{ row.permissions?.length ?? 0 }}</button>
+        <span
+          v-if="row.forbidden_permissions?.length" class="xg-pill xg-pill--red ms-1"
+          :title="t('userMgmt.restrictedCount', { count: row.forbidden_permissions.length })"
+        >🚫 {{ row.forbidden_permissions.length }}</span>
+      </template>
+      <template #cell-status="{ row }">
+        <span class="xg-pill" :class="row.is_active ? 'xg-pill--green' : 'xg-pill--red'" :title="row.is_active ? '' : (row.deactivation_reason || '')">
+          {{ row.is_active ? t('userMgmt.statusActive') : t('userMgmt.statusFrozen') }}
+        </span>
+      </template>
+    </XGrid>
 
     <!-- ── Create / Edit User Modal ─────────────────────────────────────────── -->
     <CModal :visible="showForm" @close="showForm=false" size="xl" backdrop="static" scrollable>

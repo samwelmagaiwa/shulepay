@@ -1059,6 +1059,8 @@ export default {
       a4: 'A4 sheet',
     },
     templates: {
+      colors: 'Colours',
+      show: 'Show on card',
       title: 'Template',
       new: 'New template',
       default: 'Default',
@@ -1093,6 +1095,7 @@ export default {
       events: 'History',
     },
     reports: {
+      total: 'Total',
       registered: 'Registered',
       month: 'Month',
       issued: 'Created',
@@ -1136,6 +1139,7 @@ export default {
   staff: {
     teaching: 'Classes & Subjects',
     add:                 'Add Staff',
+    total:               'Total Staff',
     edit:                'Edit Staff',
     role:                'Role',
     allRoles:            'All Roles',

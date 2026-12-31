@@ -56,12 +56,16 @@ class ExamReadinessService
 
     private function teachersStep(): array
     {
+        // Only classroom teachers need subjects to do their work, so only they are counted.
         $teachers = ExamScope::whereSchool(User::query(), 'users.school_id')
-            ->whereHas('roles', fn ($q) => $q->whereIn('name', UserRole::classroomRoles()))
-            ->count();
-        $assigned = TeacherAssignment::query()->distinct()->count('user_id');
+            ->whereHas('roles', fn ($q) => $q->whereIn('name', UserRole::classroomRoles()));
+        $total = (clone $teachers)->count();
+        $assigned = TeacherAssignment::query()
+            ->whereIn('user_id', $teachers->select('users.id'))
+            ->distinct()
+            ->count('user_id');
 
-        return ['key' => 'teachers', 'done' => $teachers === 0 || $assigned >= 1, 'count' => $assigned, 'total' => $teachers];
+        return ['key' => 'teachers', 'done' => $total === 0 || $assigned >= 1, 'count' => $assigned, 'total' => $total];
     }
 
     private function step(string $key, int $count, ?int $total = null): array

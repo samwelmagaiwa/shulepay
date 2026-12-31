@@ -140,8 +140,8 @@ export default {
       deleteMessage: '"{name}" will be removed. Classes with enrolled students cannot be deleted.'
     },
     teachers: {
-      hint: 'Choose which subjects each teacher teaches in each class. A classroom teacher can only enter marks for these.',
-      none: 'No classroom teachers yet.',
+      hint: 'Choose which subjects each teacher teaches in each class. A classroom teacher can only enter marks for these; heads and coordinators are not limited.',
+      none: 'No teachers yet.',
       assigned: '{count} assigned',
       save: 'Save assignments',
       noSubjects: 'Give this class subjects first (Class subjects tab).'

@@ -10,6 +10,8 @@
         <button v-if="$slots.filters" class="xg-filter-btn" :class="{ active: open || filtersActive }" @click="open = !open">
           {{ t('expensex.filter') }}<span v-if="filtersActive" class="xg-filter-dot"></span>
         </button>
+        <!-- toolbarInline: the selected row's buttons sit in this row, right after Filter -->
+        <div v-if="toolbarInline && $slots.toolbar" class="xg-toolbar-actions xg-toolbar-actions--inline"><slot name="toolbar" /></div>
       </div>
       <div class="xg-topbar-right">
         <slot name="actions" />
@@ -23,8 +25,8 @@
 
     <div v-if="$slots.filters && open" class="xg-filters"><slot name="filters" /></div>
 
-    <div class="xg-toolbar">
-      <div class="xg-toolbar-actions"><slot name="toolbar" /></div>
+    <div v-if="!toolbarInline || $slots.search" class="xg-toolbar">
+      <div v-if="!toolbarInline" class="xg-toolbar-actions"><slot name="toolbar" /></div>
       <div v-if="$slots.search" class="xg-toolbar-search"><slot name="search" /></div>
       <span v-else class="xg-toolbar-hint">{{ t('expensex.hint') }}</span>
     </div>
@@ -43,6 +45,8 @@ const props = defineProps({
   noPerPage: { type: Boolean, default: false },
   filtersActive: { type: Boolean, default: false },
   total: { type: Number, default: null },
+  /** Put the toolbar buttons in the top row after Filter, instead of a row of their own. */
+  toolbarInline: { type: Boolean, default: false },
 })
 defineEmits(['update:perPage', 'page'])
 

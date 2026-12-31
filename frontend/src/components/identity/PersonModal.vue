@@ -5,20 +5,7 @@
       <div v-if="!person" class="text-center py-5"><CSpinner color="primary" /></div>
       <CRow v-else class="g-4">
         <CCol lg="7">
-          <div class="d-flex flex-wrap gap-2 mb-2">
-            <select v-model="templateId" class="form-select form-select-sm w-auto" :aria-label="t('identity.templates.title')">
-              <option v-for="tp in templates" :key="tp.id" :value="tp.id">{{ tp.name }}</option>
-            </select>
-            <div class="btn-group" role="group">
-              <button type="button" class="btn btn-sm" :class="orientation === 'portrait' ? 'btn-secondary' : 'btn-outline-secondary'" @click="orientation = 'portrait'">▯ {{ t('printing.portrait') }}</button>
-              <button type="button" class="btn btn-sm" :class="orientation === 'landscape' ? 'btn-secondary' : 'btn-outline-secondary'" @click="orientation = 'landscape'">▭ {{ t('printing.landscape') }}</button>
-            </div>
-          </div>
-          <div v-if="face && template" class="pm-preview">
-            <div v-for="side in ['front', 'back']" :key="side" class="pm-card">
-              <IdCardFace :card="face.card" :school="face.school" :template="template" :orientation="orientation" :side="side" />
-            </div>
-          </div>
+          <CardPreview v-if="shown" :key="person.id" :card="shown" :school="face.school" :templates="templates" />
         </CCol>
 
         <CCol lg="5">
@@ -62,28 +49,12 @@
             </CRow>
           </CForm>
 
-          <div class="fw-semibold small mb-1">{{ t('identity.history.cards') }}</div>
-          <CTable small bordered responsive class="mb-3">
-            <tbody>
-              <tr v-for="c in person.cards" :key="c.id">
-                <td class="xg-mono">{{ c.serial_number }}</td>
-                <td>{{ c.valid_until }}</td>
-                <td><span :class="STATUS_PILL[c.effective_status]">{{ t(`identity.status.${c.effective_status}`) }}</span></td>
-              </tr>
-              <tr v-if="!person.cards.length"><td class="text-muted text-center">{{ t('identity.empty') }}</td></tr>
-            </tbody>
-          </CTable>
-          <div class="fw-semibold small mb-1">{{ t('identity.history.events') }}</div>
-          <div class="overflow-auto" style="max-height: 180px">
-            <CTable small bordered class="mb-0">
-              <tbody>
-                <tr v-for="e in person.events" :key="e.id">
-                  <td>{{ t(`identity.events.${e.action}`) }}</td>
-                  <td>{{ e.user_name }}</td>
-                  <td class="small text-muted">{{ new Date(e.created_at).toLocaleString() }}</td>
-                </tr>
-              </tbody>
-            </CTable>
+          <XGrid :columns="cardColumns" :rows="person.cards" :empty="t('identity.empty')" :min-width="320" class="mb-3">
+            <template #cell-serial_number="{ row }"><span class="xg-mono">{{ row.serial_number }}</span></template>
+            <template #cell-status="{ row }"><span :class="STATUS_PILL[row.effective_status]">{{ t(`identity.status.${row.effective_status}`) }}</span></template>
+          </XGrid>
+          <div class="overflow-auto" style="max-height: 220px">
+            <XGrid :columns="eventColumns" :rows="person.events" :empty="t('identity.empty')" :min-width="320" />
           </div>
         </CCol>
       </CRow>
@@ -94,9 +65,11 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IdCardFace from './IdCardFace.vue'
+import CardPreview from './CardPreview.vue'
+import XGrid from '@/components/XGrid.vue'
 import identity from '@/services/identity'
 import { BLOOD_GROUPS, STATUS_PILL } from '@/utils/identityRoles'
+import { readPhoto, typedFace } from '@/utils/identityFace'
 import { useNotify } from '@/composables/useNotify'
 
 const props = defineProps({
@@ -115,15 +88,29 @@ const face = ref(null)
 const busy = ref(false)
 const photo = ref(null)
 const replaceReason = ref('lost')
-const templateId = ref(null)
-const orientation = ref('landscape')
+const photoUri = ref('')
 const form = reactive({})
 
-const template = computed(() => props.templates.find((tp) => tp.id === templateId.value))
 const status = computed(() => person.value?.card?.effective_status)
 const canIssue = computed(() => !person.value?.card || ['revoked', 'replaced'].includes(status.value))
 
-watch(templateId, () => { orientation.value = template.value?.orientation || 'landscape' })
+// Until a card is submitted the preview follows what is being typed; after that it shows what was approved.
+const shown = computed(() => {
+  if (!face.value) return null
+  return !status.value || status.value === 'draft' ? typedFace(face.value.card, form, photoUri.value) : face.value.card
+})
+watch(photo, async (file) => { photoUri.value = await readPhoto(file) })
+
+const cardColumns = computed(() => [
+  { key: 'serial_number', label: t('identity.fields.serial'), w: '1.5fr' },
+  { key: 'valid_until', label: t('identity.card.validUntil'), w: '1fr' },
+  { key: 'status', label: t('common.status'), w: '1fr' },
+])
+const eventColumns = computed(() => [
+  { key: 'action', label: t('identity.audit.action'), w: '1fr', value: (e) => t(`identity.events.${e.action}`) },
+  { key: 'user_name', label: t('identity.audit.user'), w: '1fr' },
+  { key: 'created_at', label: t('identity.audit.time'), w: '1.3fr', value: (e) => new Date(e.created_at).toLocaleString() },
+])
 
 async function load() {
   const id = props.id
@@ -144,7 +131,6 @@ watch(() => [props.id, props.version], () => {
     person.value = null
     face.value = null
     photo.value = null
-    templateId.value = (props.templates.find((tp) => tp.is_default) || props.templates[0])?.id
   }
   load()
 })
@@ -176,9 +162,3 @@ const save = () => run(async () => {
   notify.success(t('identity.saved'))
 })
 </script>
-
-<style scoped>
-.pm-preview { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; padding: 16px; background: var(--cui-tertiary-bg, #f2f4f7); border: 1px solid var(--cui-border-color, #d8dbe0); border-radius: 6px; }
-.pm-card { zoom: 1.15; box-shadow: 0 1px 8px rgba(16, 24, 40, 0.16); }
-@media (max-width: 420px) { .pm-preview { padding: 6px; } .pm-card { zoom: 0.82; } }
-</style>

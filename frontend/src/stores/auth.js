@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api from '@/services/api'
 import { i18n } from '@/i18n'
+import { TEACHING_ROLES } from '@/utils/examRoles'
 
 export const useAuthStore = defineStore('auth', () => {
   // Read from localStorage once at init — guard against 'undefined' string
@@ -44,7 +45,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isParent           = computed(() => role.value === 'parent')
   const isTeacher          = computed(() => ['teacher', 'teacher_pri', 'teacher_sec'].includes(role.value))
   const isSubjectTeacher   = computed(() => role.value === 'teacher')
-  const teaches            = computed(() => ['teacher', 'teacher_pri', 'teacher_sec'].includes(role.value))
+  const teaches            = computed(() => TEACHING_ROLES.includes(role.value))
   const isHeadTeacher      = computed(() => role.value === 'head_teacher')
   const isHeadmaster       = computed(() => role.value === 'headmaster')
   const isAcademicTeacher  = computed(() => role.value === 'academic_teacher')

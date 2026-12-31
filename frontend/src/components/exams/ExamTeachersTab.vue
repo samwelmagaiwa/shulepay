@@ -1,8 +1,8 @@
 <script setup>
 /**
  * Who teaches which subject in which class. A classroom teacher can only enter
- * marks for the subjects ticked here; coordinators, heads and the owner are not
- * limited by this list.
+ * marks for the subjects ticked here; coordinators and heads teach the ones ticked
+ * but are not limited to them.
  */
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -10,6 +10,7 @@ import { useExamsStore } from '@/stores/exams'
 import { useNotify } from '@/composables/useNotify'
 import { useExamFlow } from '@/stores/examFlow'
 import { useAuthStore } from '@/stores/auth'
+import { getRoleLabel } from '@/utils/roles'
 
 const emit = defineEmits(['saved'])
 
@@ -94,7 +95,10 @@ onMounted(async () => {
     <CCard v-for="teacher in loading ? [] : teachers" :key="teacher.id" class="mb-2">
       <CCardHeader class="d-flex flex-wrap justify-content-between align-items-center gap-2" style="cursor:pointer;"
                    @click="openId = openId === teacher.id ? null : teacher.id">
-        <span class="fw-semibold">{{ teacher.name }}</span>
+        <span>
+          <span class="fw-semibold">{{ teacher.name }}</span>
+          <span class="text-body-secondary small ms-2">{{ getRoleLabel(teacher.role) }}</span>
+        </span>
         <span>
           <CBadge v-if="dirty(teacher.id)" color="warning" class="me-1">{{ t('exams.marks.unsaved') }}</CBadge>
           <CBadge color="secondary">{{ t('exams.teachers.assigned', { count: (selection[teacher.id] ?? []).length }) }}</CBadge>

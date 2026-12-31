@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Which subject a teacher teaches in which class. Classroom teachers may only
- * enter marks for their own assignments; coordinators, heads and the owner may
- * enter marks for anything.
+ * enter marks for their own assignments; coordinators and heads can be given
+ * subjects too but may, like the owner, enter marks for anything.
  */
 class TeacherAssignmentService
 {
@@ -71,16 +71,18 @@ class TeacherAssignmentService
         ];
     }
 
-    /** Every classroom teacher of the school with their assignments. */
+    /** Everyone of the school who can be given subjects, with their assignments. */
     public function teachers(): Collection
     {
         return ExamScope::whereSchool(User::query(), 'users.school_id')
-            ->whereHas('roles', fn ($q) => $q->whereIn('name', self::restrictedRoles()))
+            ->whereHas('roles', fn ($q) => $q->whereIn('name', UserRole::assignableRoles()))
+            ->with('roles')
             ->orderBy('name')
             ->get(['users.id', 'users.name'])
             ->map(fn (User $teacher) => [
                 'id' => $teacher->id,
                 'name' => $teacher->name,
+                'role' => $teacher->userRole()?->value,
                 'assignments' => TeacherAssignment::where('user_id', $teacher->id)
                     ->get(['school_class_id', 'subject_id'])
                     ->map(fn ($a) => ['school_class_id' => $a->school_class_id, 'subject_id' => $a->subject_id])
@@ -96,7 +98,7 @@ class TeacherAssignmentService
      */
     public function sync(User $teacher, array $pairs): int
     {
-        if (! in_array($teacher->userRole()?->value, self::restrictedRoles(), true)) {
+        if (! in_array($teacher->userRole()?->value, UserRole::assignableRoles(), true)) {
             throw ExamException::invalid(__('exams.err.not_a_teacher'), 'NOT_A_TEACHER');
         }
 

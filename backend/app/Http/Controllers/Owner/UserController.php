@@ -149,14 +149,15 @@ class UserController extends Controller
     }
 
     /**
-     * The classes and subjects to store for someone in $role at $schoolId, validated. A teacher
-     * must be given at least one as soon as the school has subjects to give.
+     * The classes and subjects to store for someone in $role at $schoolId, validated. A classroom
+     * teacher must be given at least one as soon as the school has subjects to give; heads and
+     * coordinators may have none.
      *
      * Null means there is nothing to store: not a teaching role.
      */
     private function teachingPairs(string $role, ?int $schoolId, ?array $given): ?Collection
     {
-        if (! in_array($role, UserRole::classroomRoles(), true)) {
+        if (! in_array($role, UserRole::assignableRoles(), true)) {
             return null;
         }
 
@@ -165,7 +166,8 @@ class UserController extends Controller
             SchoolClass::query()->where('school_classes.school_id', $schoolId ?? 0),
         );
 
-        if ($pairs->isEmpty() && $schoolId && $this->assignments->hasAssignableSubjects($schoolId)) {
+        $required = in_array($role, UserRole::classroomRoles(), true);
+        if ($pairs->isEmpty() && $required && $schoolId && $this->assignments->hasAssignableSubjects($schoolId)) {
             throw ValidationException::withMessages(['assignments' => __('messages.teacher_needs_assignment')]);
         }
 
@@ -272,7 +274,7 @@ class UserController extends Controller
                 ?? $user->teachingAssignments()->get(['school_class_id', 'subject_id'])->toArray());
         }
         // Somebody who stops teaching keeps no classes behind.
-        $stopsTeaching = $roleChanges && ! in_array($role, UserRole::classroomRoles(), true);
+        $stopsTeaching = $roleChanges && ! in_array($role, UserRole::assignableRoles(), true);
 
         $before = $user->only(['name', 'email', 'school_id']);
 

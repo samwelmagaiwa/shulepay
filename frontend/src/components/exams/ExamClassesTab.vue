@@ -5,6 +5,7 @@
  */
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { menuPlacement } from '@/utils/menu'
 import api from '@/services/api'
 import { useExamsStore } from '@/stores/exams'
 import { useNotify } from '@/composables/useNotify'
@@ -80,6 +81,9 @@ async function remove(c) {
   }
 }
 
+// The "Add class" button lives in the page's top bar, beside the tabs.
+defineExpose({ openForm })
+
 onMounted(async () => {
   try { await load() } catch (e) { await notify.fromError(e) } finally { loading.value = false }
 })
@@ -87,29 +91,31 @@ onMounted(async () => {
 
 <template>
   <CCard>
-    <CCardBody>
-      <div class="d-flex justify-content-end mb-3">
-        <CButton color="primary" @click="openForm()">＋ {{ t('exams.classes.add') }}</CButton>
-      </div>
+    <CCardBody class="p-0">
       <div v-if="loading" class="text-center py-4"><CSpinner color="primary" /></div>
       <div v-else-if="!classes.length" class="text-center text-body-secondary py-4">{{ t('exams.classes.none') }}</div>
-      <CTable v-else responsive hover align="middle" class="mb-0">
-        <CTableHead>
+      <CTable v-else responsive hover align="middle" class="sup-grid mb-0">
+        <CTableHead class="table-light">
           <CTableRow>
             <CTableHeaderCell>{{ t('exams.classes.name') }}</CTableHeaderCell>
             <CTableHeaderCell>{{ t('exams.classes.stream') }}</CTableHeaderCell>
             <CTableHeaderCell class="text-center">{{ t('exams.classes.capacity') }}</CTableHeaderCell>
-            <CTableHeaderCell></CTableHeaderCell>
+            <CTableHeaderCell class="text-center sup-actions">{{ t('exams.list.actions') }}</CTableHeaderCell>
           </CTableRow>
         </CTableHead>
         <CTableBody>
-          <CTableRow v-for="c in classes" :key="c.id">
+          <CTableRow v-for="(c, i) in classes" :key="c.id">
             <CTableDataCell class="fw-semibold">{{ c.name }}</CTableDataCell>
             <CTableDataCell>{{ c.stream || '—' }}</CTableDataCell>
             <CTableDataCell class="text-center">{{ c.capacity ?? '—' }}</CTableDataCell>
-            <CTableDataCell class="text-end">
-              <CButton size="sm" color="secondary" variant="ghost" @click="openForm(c)">✏️</CButton>
-              <CButton size="sm" color="danger" variant="ghost" @click="remove(c)">🗑️</CButton>
+            <CTableDataCell class="text-center sup-actions">
+              <CDropdown :placement="menuPlacement(i, classes.length)">
+                <CDropdownToggle color="secondary" variant="outline" :caret="false" class="sup-dots" :aria-label="t('exams.list.actions')">⋮</CDropdownToggle>
+                <CDropdownMenu>
+                  <CDropdownItem @click="openForm(c)">{{ t('examx.list.edit') }}</CDropdownItem>
+                  <CDropdownItem class="text-danger" @click="remove(c)">{{ t('examx.list.delete') }}</CDropdownItem>
+                </CDropdownMenu>
+              </CDropdown>
             </CTableDataCell>
           </CTableRow>
         </CTableBody>

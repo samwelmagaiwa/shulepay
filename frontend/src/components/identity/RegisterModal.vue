@@ -1,9 +1,11 @@
 <template>
-  <CModal :visible="visible" size="lg" backdrop="static" class="modal-fullscreen-sm-down" @close="$emit('close')">
+  <CModal :visible="visible" size="xl" backdrop="static" class="modal-fullscreen-sm-down" @close="$emit('close')">
     <CModalHeader><CModalTitle>{{ t('identity.actions.register') }}</CModalTitle></CModalHeader>
     <CForm novalidate @submit.prevent="save">
       <CModalBody>
         <CAlert v-if="error" color="danger" class="py-2">{{ error }}</CAlert>
+        <CRow class="g-4">
+        <CCol lg="6">
         <CRow class="g-3">
           <CCol md="6">
             <CFormSelect v-model="category" :label="t('identity.fields.category')">
@@ -61,6 +63,11 @@
           </CCol>
           <CCol md="6"><CFormInput v-model="form.valid_until" type="date" :min="tomorrow" :label="t('identity.card.validUntil')" /></CCol>
         </CRow>
+        </CCol>
+        <CCol lg="6">
+          <CardPreview v-if="preview" :card="preview" :school="draft.school" :templates="templates" />
+        </CCol>
+        </CRow>
       </CModalBody>
       <CModalFooter>
         <CButton color="secondary" variant="outline" @click="$emit('close')">{{ t('common.cancel') }}</CButton>
@@ -75,10 +82,12 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import CardPreview from './CardPreview.vue'
 import identity from '@/services/identity'
+import { readPhoto, typedFace } from '@/utils/identityFace'
 import { BLOOD_GROUPS, CATEGORIES } from '@/utils/identityRoles'
 
-const props = defineProps({ visible: Boolean })
+const props = defineProps({ visible: Boolean, templates: { type: Array, default: () => [] } })
 const emit = defineEmits(['close', 'saved'])
 const { t } = useI18n()
 
@@ -93,6 +102,8 @@ const picked = ref(null)
 const saving = ref(false)
 const error = ref('')
 const file = ref(null)
+const draft = ref(null)
+const photoUri = ref('')
 const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
 
 // Only non-teaching and security workers may exist without a staff record.
@@ -124,9 +135,25 @@ function clearPick() {
   searched.value = false
   if (!byName.value && props.visible) lookup()
 }
-function choosePhoto(event) {
+async function choosePhoto(event) {
   form.photo = event.target.files[0] || null
+  photoUri.value = await readPhoto(form.photo)
 }
+
+// The card as it would look: the chosen record from the server, with what is being typed laid over it.
+const preview = computed(() => draft.value && typedFace(draft.value.card, byName.value ? form : { ...form, full_name: '' }, photoUri.value))
+let drawing = 0
+async function draw() {
+  const mine = ++drawing
+  const key = category.value === 'student' ? 'student_id' : 'employee_id'
+  try {
+    const found = await identity.draft({ category: category.value, [key]: byName.value ? undefined : picked.value?.id })
+    if (mine === drawing) draft.value = found
+  } catch (e) {
+    if (mine === drawing) draft.value = null
+  }
+}
+watch([picked, category, source, () => props.visible], () => { if (props.visible) draw() })
 
 async function save() {
   saving.value = true
@@ -154,6 +181,8 @@ watch(() => props.visible, (open) => {
   if (file.value) file.value.value = ''
   Object.assign(search, { value: '' })
   error.value = ''
+  photoUri.value = ''
+  draft.value = null
   clearPick()
 })
 onBeforeUnmount(() => clearTimeout(timer))

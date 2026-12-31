@@ -302,6 +302,104 @@ class TeacherRoleTest extends TestCase
         $this->assertSame(1, TeacherAssignment::where('user_id', $teacher->id)->count());
     }
 
+    public function test_heads_and_coordinators_can_be_registered_with_or_without_subjects(): void
+    {
+        foreach (['academic_pri' => 'coordinator', 'head_teacher' => 'head'] as $role => $name) {
+            $this->as($this->owner)->postJson('/api/users', $this->form([
+                'role' => $role, 'email' => "{$name}@alpha.test", 'assignments' => [$this->pair($this->class, $this->math)],
+            ]))->assertCreated()->assertJsonPath('teaching.0.subject', 'Hisabati');
+
+            $this->as($this->owner)->postJson('/api/users', $this->form([
+                'role' => $role, 'email' => "{$name}2@alpha.test",
+            ]))->assertCreated()->assertJsonPath('teaching', []);
+        }
+
+        // What they are given is still checked like anybody's.
+        $this->as($this->owner)->postJson('/api/users', $this->form([
+            'role' => 'academic_pri', 'email' => 'x@alpha.test', 'assignments' => [$this->pair($this->formOne, $this->physics)],
+        ]))->assertStatus(422);
+    }
+
+    public function test_subjects_can_be_taken_away_from_a_coordinator_again(): void
+    {
+        $coordinator = $this->staff('academic_pri');
+        TeacherAssignment::create(['user_id' => $coordinator->id] + $this->pair($this->class, $this->math));
+
+        $this->as($this->owner)->putJson("/api/users/{$coordinator->id}", ['name' => 'Renamed'])->assertOk();
+        $this->assertCount(1, $this->assigned($coordinator));
+
+        $this->as($this->owner)->putJson("/api/users/{$coordinator->id}", ['assignments' => []])->assertOk()->assertJsonPath('teaching', []);
+        $this->assertSame([], $this->assigned($coordinator));
+    }
+
+    public function test_the_teachers_screen_gives_and_takes_subjects_for_everyone_who_teaches(): void
+    {
+        $coordinator = $this->staff('academic_pri');
+        $head = $this->staff('head_teacher');
+        $accountant = $this->staff('accountant');
+
+        $listed = collect($this->as($coordinator)->getJson('/api/teacher-assignments')->assertOk()->json('data'));
+        $this->assertEqualsCanonicalizing([$coordinator->id, $head->id], $listed->pluck('id')->all());
+        $this->assertSame('head_teacher', $listed->firstWhere('id', $head->id)['role']);
+
+        $this->as($coordinator)->putJson("/api/teacher-assignments/{$head->id}", ['assignments' => [$this->pair($this->class, $this->english)]])->assertOk();
+        $this->assertSame([[$this->class->id, $this->english->id]], $this->assigned($head));
+        $this->as($coordinator)->putJson("/api/teacher-assignments/{$head->id}", ['assignments' => [$this->pair($this->formOne, $this->physics)]])->assertStatus(422);
+        $this->as($coordinator)->putJson("/api/teacher-assignments/{$head->id}", ['assignments' => []])->assertOk();
+        $this->assertSame([], $this->assigned($head));
+
+        // People who do not teach are not given subjects.
+        foreach ([$accountant, $this->owner] as $other) {
+            $this->as($coordinator)->putJson("/api/teacher-assignments/{$other->id}", ['assignments' => [$this->pair($this->class, $this->math)]])->assertStatus(422);
+        }
+        $this->as($accountant)->putJson("/api/teacher-assignments/{$head->id}", ['assignments' => []])->assertForbidden();
+    }
+
+    public function test_subjects_do_not_narrow_what_a_head_or_coordinator_may_do(): void
+    {
+        foreach (['head_teacher', 'academic_pri'] as $role) {
+            $user = $this->staff($role);
+            TeacherAssignment::create(['user_id' => $user->id] + $this->pair($this->class, $this->math));
+
+            $this->as($user)->getJson('/api/exams/my-assignments')->assertOk()->assertJsonPath('data.restricted', false);
+            $this->as($user)->getJson('/api/my-teaching')->assertOk()
+                ->assertJsonCount(1, 'data.assignments')
+                ->assertJsonPath('data.assignments.0.subject', 'Hisabati');
+            // "My classes" is only ever about what they were given.
+            $this->as($user)->getJson("/api/my-teaching/students?school_class_id={$this->class->id}&subject_id={$this->english->id}")->assertForbidden();
+        }
+
+        $head = User::role('head_teacher')->firstOrFail();
+        $exam = $this->as($head)->postJson('/api/exams', [
+            'name' => 'Terminal 1', 'type' => 'terminal', 'term_id' => $this->term->id, 'all_classes' => true, 'out_of' => 100, 'require_comments' => false,
+        ])->assertSuccessful()->json('data.id');
+        $this->as($head)->postJson("/api/exams/{$exam}/open")->assertOk();
+        $this->as($head)->putJson("/api/exams/{$exam}/marks", $this->pair($this->class, $this->english) + [
+            'entries' => [['student_id' => $this->pupil->id, 'marks' => 64]],
+        ])->assertOk();
+    }
+
+    public function test_classes_stay_or_go_with_the_new_role(): void
+    {
+        $teacher = $this->teacherOf([$this->pair($this->class, $this->math)]);
+
+        $this->as($this->owner)->putJson("/api/users/{$teacher->id}", ['role' => 'academic_pri'])->assertOk()->assertJsonCount(1, 'teaching');
+        $this->assertCount(1, $this->assigned($teacher));
+
+        $this->as($this->owner)->putJson("/api/users/{$teacher->id}", ['role' => 'accountant'])->assertOk();
+        $this->assertSame([], $this->assigned($teacher));
+    }
+
+    public function test_the_setup_guide_counts_only_classroom_teachers(): void
+    {
+        $head = $this->staff('head_teacher');
+        TeacherAssignment::create(['user_id' => $head->id] + $this->pair($this->class, $this->math));
+        $this->teacherOf([]);
+
+        $step = collect($this->as($head)->getJson('/api/exams/readiness')->assertOk()->json('data.steps'))->firstWhere('key', 'teachers');
+        $this->assertSame([false, 0, 1], [$step['done'], $step['count'], $step['total']]);
+    }
+
     public function test_the_migration_adds_only_the_teacher_role(): void
     {
         Role::where('name', 'teacher')->delete();

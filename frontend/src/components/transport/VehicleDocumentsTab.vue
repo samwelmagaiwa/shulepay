@@ -108,7 +108,8 @@ async function remove(doc) {
   }
 }
 
-defineExpose({ select: (id) => { vehicleId.value = String(id) } })
+// openForm / canAdd: the page puts the Add button in its tab row, so it needs them from outside
+defineExpose({ select: (id) => { vehicleId.value = String(id) }, openForm, canAdd: computed(() => !!vehicleId.value) })
 </script>
 
 <template>
@@ -120,9 +121,6 @@ defineExpose({ select: (id) => { vehicleId.value = String(id) } })
           <option value="">{{ t('transport.docs.selectVehicle') }}</option>
           <option v-for="v in vehicles" :key="v.id" :value="v.id">{{ v.plate_number }} — {{ v.make }} {{ v.model }}</option>
         </CFormSelect>
-      </CCol>
-      <CCol md="6" class="text-md-end">
-        <CButton color="success" :disabled="!vehicleId" @click="openForm()">＋ {{ t('transport.docs.add') }}</CButton>
       </CCol>
     </CRow>
 

@@ -199,7 +199,7 @@ Route::middleware('auth:sanctum')->group(function () {
         });
 
         // "My classes": the signed-in teacher's own pupils in their own subjects.
-        Route::middleware('role:'.UserRole::guard(UserRole::classroomRoles()))->group(function () {
+        Route::middleware('role:'.UserRole::guard(UserRole::assignableRoles()))->group(function () {
             Route::get('my-teaching', [TeachingController::class, 'index']);
             Route::get('my-teaching/students', [TeachingController::class, 'students']);
         });
@@ -270,6 +270,7 @@ Route::middleware('auth:sanctum')->group(function () {
         });
         Route::middleware('role:'.UserRole::guard(UserRole::identityManagers()))->group(function () {
             Route::get('candidates', [IdentityController::class, 'candidates']);
+            Route::get('draft', [IdentityCardController::class, 'draft']);
             Route::post('people', [IdentityController::class, 'store']);
             Route::post('people/bulk', [IdentityController::class, 'bulk'])->middleware('throttle:10,1');
             // POST with _method-free multipart, so a photo can be replaced.

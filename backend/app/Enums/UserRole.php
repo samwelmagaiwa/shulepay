@@ -50,9 +50,9 @@ enum UserRole: string
     }
 
     /**
-     * Everyone who is given classes and subjects to teach, and is limited to them when
-     * entering marks. A plain Teacher is deliberately not in teachingStaff(): that list
-     * opens attendance, whole-class results and more, which a subject teacher does not get.
+     * Those limited to their assigned classes and subjects when entering marks. A plain
+     * Teacher is deliberately not in teachingStaff(): that list opens attendance,
+     * whole-class results and more, which a subject teacher does not get.
      */
     public static function classroomRoles(): array
     {
@@ -69,6 +69,15 @@ enum UserRole: string
     public static function schoolHeads(): array
     {
         return [self::HeadTeacher->value, self::Headmaster->value];
+    }
+
+    /**
+     * Everyone who teaches, so may be given classes and subjects ("My classes"). Heads and
+     * coordinators teach too but, unlike classroomRoles(), are not limited to what they are given.
+     */
+    public static function assignableRoles(): array
+    {
+        return [...self::teachingStaff(), self::Teacher->value];
     }
 
     /** Every role that can log in as a teaching/academic staff member. */

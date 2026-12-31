@@ -536,7 +536,7 @@ function canDelete(a)  { return ['disposed', 'lost', 'written_off'].includes(a.s
     <div v-if="activeMainTab === 0">
       <XStats :cards="stockCards" />
 
-      <XBar :meta="{}" no-per-page :total="filteredItems.length" :filters-active="!!(itemStockFilter || itemSearch || consumableSchoolId)">
+      <XBar :meta="{}" no-per-page toolbar-inline :total="filteredItems.length" :filters-active="!!(itemStockFilter || itemSearch || consumableSchoolId)">
         <template #actions>
           <CButton color="success" size="sm" @click="openAddItem"><CIcon icon="cilPlus" class="me-1" /> {{ t('inventory.addItem') }}</CButton>
         </template>
@@ -573,7 +573,7 @@ function canDelete(a)  { return ['disposed', 'lost', 'written_off'].includes(a.s
     <div v-else>
       <XStats :cards="assetCards" />
 
-      <XBar :meta="{ current_page: store.currentPage, last_page: store.lastPage, total: store.total, per_page: 20 }" no-per-page
+      <XBar :meta="{ current_page: store.currentPage, last_page: store.lastPage, total: store.total, per_page: 20 }" no-per-page toolbar-inline
             :filters-active="!!(assetFilters.category || assetFilters.condition || assetFilters.status || assetFilters.search)" @page="goPage">
         <template #actions>
           <CButton color="success" size="sm" @click="openAdd"><CIcon icon="cilPlus" class="me-1" /> {{ t('assets.add') }}</CButton>

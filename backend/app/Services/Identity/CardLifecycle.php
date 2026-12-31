@@ -121,6 +121,10 @@ class CardLifecycle
         IdentityPhoto::delete($card->photo_path);
 
         unset($profile['holder_active']);
+        // A draft left past its date could never be approved, and only an issued card can be replaced.
+        if ($card->valid_until->endOfDay()->isPast()) {
+            $card->valid_until = $this->defaultExpiry($identity);
+        }
         $card->fill(['status' => 'pending_approval', 'snapshot' => $profile, 'photo_path' => $photo, 'reason' => null]);
     }
 
@@ -172,7 +176,7 @@ class CardLifecycle
      * Students: the end of the current academic year, or a year from today when that end is too close for
      * the card to be of use (or no later year has been opened yet). Staff: two years.
      */
-    private function defaultExpiry(Identity $identity): string
+    public function defaultExpiry(Identity $identity): string
     {
         if ($identity->category === Identity::STUDENT) {
             $end = AcademicYear::where('school_id', $identity->school_id)->where('is_current', true)->value('end_date');

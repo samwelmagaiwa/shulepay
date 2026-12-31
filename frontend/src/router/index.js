@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { IDENTITY_VIEWERS } from '@/utils/identityRoles'
-import { CLASSROOM_ROLES, EXAM_MANAGERS, EXAM_STAFF, MARK_ENTRY_ROLES } from '@/utils/examRoles'
+import { EXAM_MANAGERS, EXAM_STAFF, MARK_ENTRY_ROLES, TEACHING_ROLES } from '@/utils/examRoles'
 
 const routes = [
   {
@@ -239,7 +239,7 @@ const routes = [
       { path: 'usafiri', name: 'Usafiri', component: () => import('@/views/usafiri/UsafiriView.vue'), meta: { requiresAuth: true } },
       { path: 'inventory', name: 'Inventory', component: () => import('@/views/inventory/InventoryView.vue'), meta: { requiresAuth: true } },
       // Exams: teachers enter marks; heads, coordinators and the owner set exams up.
-      { path: 'my-classes', name: 'MyClasses', component: () => import('@/views/teaching/MyClassesView.vue'), meta: { requiresAuth: true, roles: CLASSROOM_ROLES } },
+      { path: 'my-classes', name: 'MyClasses', component: () => import('@/views/teaching/MyClassesView.vue'), meta: { requiresAuth: true, roles: TEACHING_ROLES } },
       { path: 'identity', name: 'Identity', component: () => import('@/views/identity/IdentityView.vue'), meta: { requiresAuth: true, roles: IDENTITY_VIEWERS } },
       { path: 'mitihani', name: 'Exams', component: () => import('@/views/exams/ExamListView.vue'), meta: { requiresAuth: true, roles: MARK_ENTRY_ROLES } },
       { path: 'mitihani/mipangilio', name: 'ExamSettings', component: () => import('@/views/exams/ExamSettingsView.vue'), meta: { requiresAuth: true, roles: EXAM_MANAGERS } },

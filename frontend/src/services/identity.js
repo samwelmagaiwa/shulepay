@@ -16,6 +16,7 @@ export default {
   people: (params) => api.get('/identity/people', { params }).then((r) => r.data),
   person: (id) => api.get(`/identity/people/${id}`).then((r) => r.data),
   preview: (id) => api.get(`/identity/people/${id}/preview`).then((r) => r.data),
+  draft: (params) => api.get('/identity/draft', { params }).then((r) => r.data),
   candidates: (type, search) => api.get('/identity/candidates', { params: { type, search } }).then((r) => r.data.data),
   register: (fields) => api.post('/identity/people', ...body(fields)).then((r) => r.data),
   update: (id, fields) => api.post(`/identity/people/${id}`, ...body(fields)).then((r) => r.data),

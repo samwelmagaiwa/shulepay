@@ -49,6 +49,8 @@
   background: #f0f4f8; border: 1px solid #c8d3e0; border-bottom: none; border-radius: 4px 4px 0 0; gap: 8px; flex-wrap: wrap;
 }
 .xg-toolbar-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.xg-toolbar-actions--inline { align-items: center; margin-left: 2px; }
+.xg-toolbar-actions--inline .xg-tb-btn { padding: 3px 10px; border-color: #c8d3e0; border-radius: 4px; color: #1a2a3a; }
 .xg-tb-btn { border: 1px solid #b0bec5; border-radius: 3px; padding: 4px 12px; font-size: 13px; cursor: pointer; background: #fff; white-space: nowrap; }
 .xg-tb-btn:disabled { opacity: .38; cursor: default; }
 .xg-tb-btn:not(:disabled):hover { background: #e3f2fd; }
@@ -160,3 +162,10 @@
   .xg-report .table > tbody > tr.table-light > td, .xg-report .table > tbody > tr.table-light > th { background: #eef2f7; }
   .xg-report .table > tfoot > tr > td, .xg-report .table > tfoot > tr > th { background: #eef2f7; font-weight: 700; border-top: 2px solid #9cb8d8; }
 }
+
+/* ── Settings form as a grid: label cell | control cell, ruled like the lists ── */
+.xg-form { display: grid; grid-template-columns: minmax(120px, 190px) 1fr; border: 1px solid #c8d3e0; border-bottom: none; border-radius: 4px; background: #fff; font-size: 13px; margin: 0; }
+.xg-form > * { padding: 6px 10px; border-bottom: 1px solid #c8d3e0; margin: 0; min-width: 0; }
+.xg-form > label:not(:last-child), .xg-form > .xg-form-label { background: #eef2f7; font-weight: 600; border-right: 1px solid #c8d3e0; display: flex; align-items: center; }
+@media (max-width: 480px) { .xg-form { grid-template-columns: 1fr; } .xg-form > label, .xg-form > .xg-form-label { border-right: none; } }
+

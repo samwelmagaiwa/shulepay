@@ -13,7 +13,7 @@
     <ReportsPanel v-else-if="tab === 'reports'" />
     <AuditPanel v-else-if="tab === 'audit'" />
 
-    <RegisterModal :visible="registering" @close="registering = false" @saved="registered" />
+    <RegisterModal :visible="registering" :templates="templates" @close="registering = false" @saved="registered" />
     <PersonModal :id="personId" :templates="templates" :can-manage="canManage" :version="version" @close="personId = null" @print="print" @changed="refresh" />
     <CardPrint v-if="printing" :cards="printing.cards" :school="printing.school" :templates="templates" @close="printing = null" />
   </CContainer>

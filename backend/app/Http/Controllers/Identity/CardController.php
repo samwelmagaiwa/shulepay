@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Identity;
 
 use App\Http\Controllers\Controller;
+use App\Models\Employee;
 use App\Models\Identity;
 use App\Models\IdentityCard;
+use App\Models\Student;
 use App\Services\AuditLogger;
 use App\Services\Identity\CardLifecycle;
 use App\Services\Identity\IdentityPhoto;
@@ -14,6 +16,7 @@ use App\Support\Tenant;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /** Card state changes, single or in bulk, and the data needed to draw a card. */
 class CardController extends Controller
@@ -87,6 +90,33 @@ class CardController extends Controller
         $identity->load(IdentityProfile::RELATIONS);
 
         return response()->json(['card' => $this->face($identity, $card, false), 'school' => SchoolLetterhead::for(Tenant::school())]);
+    }
+
+    /** The card as it would look for a person not registered yet, so it can be judged while the form is filled in. */
+    public function draft(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'category' => ['required', Rule::in(Identity::CATEGORIES)],
+            'student_id' => 'nullable|integer',
+            'employee_id' => 'nullable|integer',
+        ]);
+
+        $school = Tenant::school();
+        $isStudent = $data['category'] === Identity::STUDENT;
+        $key = $isStudent ? 'student_id' : 'employee_id';
+        $identity = (new Identity)->forceFill(['school_id' => $school->id, 'category' => $data['category'], $key => $data[$key] ?? null]);
+        if ($identity->{$key} !== null) {
+            // Students belong to a school only through an enrolment; employees are scoped by their own model.
+            $record = $isStudent
+                ? Student::whereHas('enrollments', fn ($q) => $q->where('school_id', $school->id))->findOrFail($identity->student_id)
+                : Employee::findOrFail($identity->employee_id);
+            $identity->setRelation($isStudent ? 'student' : 'employee', $record);
+        }
+
+        return response()->json([
+            'card' => [...$this->face($identity, null, false), 'valid_until' => $this->lifecycle->defaultExpiry($identity)],
+            'school' => SchoolLetterhead::for($school),
+        ])->header('Cache-Control', 'no-store');
     }
 
     /** Marks approved cards as printed and returns what the printer needs, including each card's QR secret. */

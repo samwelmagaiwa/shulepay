@@ -7,8 +7,11 @@ const HEADS = ['head_teacher', 'headmaster']
 const COORDINATORS = ['academic_pri', 'academic_sec']
 const TEACHERS = ['teacher_pri', 'teacher_sec']
 
-/** Given classes and subjects to teach ("My classes"). */
+/** Limited to their assigned classes and subjects, so they need at least one. */
 export const CLASSROOM_ROLES = ['teacher', ...TEACHERS]
+
+/** May be given classes and subjects to teach ("My classes"). */
+export const TEACHING_ROLES = [...CLASSROOM_ROLES, ...HEADS, ...COORDINATORS]
 
 /** Set exams, subjects and the grading scale up. */
 export const EXAM_MANAGERS = ['owner', 'superadmin', ...HEADS, ...COORDINATORS]
