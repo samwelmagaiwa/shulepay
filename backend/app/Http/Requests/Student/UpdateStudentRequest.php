@@ -54,7 +54,7 @@ class UpdateStudentRequest extends FormRequest
             'street' => 'nullable|string|max:100',
             'place' => 'nullable|string|max:100',
             // Photo
-            'photo' => 'nullable|image|max:2048',
+            'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:8192',
             // Notes
             'notes' => 'nullable|string',
             // Enrollment update

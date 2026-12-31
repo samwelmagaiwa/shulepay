@@ -24,7 +24,7 @@ class RegisterStudentRequest extends FormRequest
             'date_of_birth' => 'required|date|before:today',
             'birth_certificate_no' => 'nullable|string|max:50',
             'nationality' => 'nullable|string|max:50',
-            'photo' => 'nullable|image|max:2048',
+            'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:8192',
             'blood_group' => 'nullable|string|max:10',
             'allergies' => 'nullable|string|max:255',
             'medical_conditions' => 'nullable|string|max:1000',
@@ -118,7 +118,7 @@ class RegisterStudentRequest extends FormRequest
             'status.required' => __('Student status is required.'),
             'status.in' => __('Invalid student status.'),
             'photo.image' => __('Photo must be an image file (JPG, PNG, etc.).'),
-            'photo.max' => __('Photo must not exceed 2 MB.'),
+            'photo.max' => __('Photo must not exceed 8 MB.'),
             // Identifications
             'identifications.*.type.required_with' => __('Identification type is required.'),
             'identifications.*.type.in' => __('Invalid identification type.'),

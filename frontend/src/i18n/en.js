@@ -803,7 +803,7 @@ export default {
     discount:        'Discount',
     save:            'Save Student',
     uploadPhoto:     'Upload Photo',
-    photoHint:       'JPG/PNG, max 2MB',
+    photoHint:       'JPG or PNG',
     docsSection:     'Identification Documents',
     religion:        'Religion / Faith',
     religions: {
@@ -885,7 +885,7 @@ export default {
     chargedLabel: '💰 Charged',
     paidLabel: '✅ Paid',
     outstandingLabel: '⚠️ Outstanding',
-    photoTooLarge: 'The photo is too large. Maximum 2MB.',
+    photoTooLarge: 'This file cannot be read as a photo. Choose a JPG or PNG.',
     switchToNewWarning: '⚠️ WARNING!\n\nYou are switching to "New Student" mode.\n\nThis will:\n✗ Remove all payment history entries\n✗ Enable "Generate First Invoice"\n✗ Return to Step 5\n\nMost students are existing (migrating from books).\n\nContinue?',
   },
   terms: {

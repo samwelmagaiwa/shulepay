@@ -793,7 +793,7 @@ export default {
     discount:        'Punguzo',
     save:            'Hifadhi Mwanafunzi',
     uploadPhoto:     'Pakia Picha',
-    photoHint:       'JPG/PNG, maks 2MB',
+    photoHint:       'JPG au PNG',
     docsSection:     'Nyaraka za Utambulisho',
     religion:        'Dini / Imani',
     religions: {
@@ -875,7 +875,7 @@ export default {
     chargedLabel: '💰 Imetozwa',
     paidLabel: '✅ Imelipwa',
     outstandingLabel: '⚠️ Inadaiwa',
-    photoTooLarge: 'Picha ni kubwa sana. Maks 2MB.',
+    photoTooLarge: 'Faili hili halisomeki kama picha. Chagua JPG au PNG.',
     switchToNewWarning: '⚠️ ONYO!\n\nUnabadilisha kwenda hali ya "Mwanafunzi Mpya".\n\nHii itafanya yafuatayo:\n✗ Kuondoa rekodi zote za historia ya malipo\n✗ Kuwasha "Tengeneza Ankara ya Kwanza"\n✗ Kurudi Hatua ya 5\n\nWanafunzi wengi ni wa zamani (wanahamishwa kutoka kwenye vitabu).\n\nEndelea?',
   },
   terms: {

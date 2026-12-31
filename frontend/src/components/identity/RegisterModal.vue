@@ -85,6 +85,7 @@ import { useI18n } from 'vue-i18n'
 import CardPreview from './CardPreview.vue'
 import identity from '@/services/identity'
 import { readPhoto, typedFace } from '@/utils/identityFace'
+import { preparePhoto } from '@/utils/photo'
 import { BLOOD_GROUPS, CATEGORIES } from '@/utils/identityRoles'
 
 const props = defineProps({ visible: Boolean, templates: { type: Array, default: () => [] } })
@@ -136,7 +137,9 @@ function clearPick() {
   if (!byName.value && props.visible) lookup()
 }
 async function choosePhoto(event) {
-  form.photo = event.target.files[0] || null
+  const file = event.target.files[0] || null
+  // A file the browser cannot read goes as it is, so the server can say what is wrong with it.
+  form.photo = file && (await preparePhoto(file) || file)
   photoUri.value = await readPhoto(form.photo)
 }
 

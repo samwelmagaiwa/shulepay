@@ -5,7 +5,7 @@ namespace App\Services\Students;
 use App\Models\AuditLog;
 use App\Models\Invoice;
 use App\Models\Student;
-use App\Support\PrivateFiles;
+use App\Support\StudentPhoto;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -31,8 +31,9 @@ class StudentUpdateService
         return DB::transaction(function () use ($student, $data, $photo) {
             $before = $student->toArray();
 
+            $oldPhoto = $student->photo;
             if ($photo) {
-                $data['photo'] = PrivateFiles::store($photo, 'student-photos');
+                $data['photo'] = StudentPhoto::store($photo);
             }
 
             $fields = [
@@ -53,8 +54,15 @@ class StudentUpdateService
                     $studentData['status'] ?? $student->status
                 );
             }
+            // Set after the filter above, which would drop the null.
+            if (! $photo && ! empty($data['remove_photo'])) {
+                $studentData['photo'] = null;
+            }
             if (! empty($studentData)) {
                 $student->update($studentData);
+            }
+            if (array_key_exists('photo', $studentData)) {
+                StudentPhoto::forget($oldPhoto);
             }
 
             // Class change only — school/academic year/term are left alone. Moving

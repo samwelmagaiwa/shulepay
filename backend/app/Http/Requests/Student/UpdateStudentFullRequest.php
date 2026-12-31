@@ -54,7 +54,8 @@ class UpdateStudentFullRequest extends FormRequest
             'ward' => 'nullable|string|max:100',
             'street' => 'nullable|string|max:100',
             'place' => 'nullable|string|max:100',
-            'photo' => 'nullable|image|max:2048',
+            'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:8192',
+            'remove_photo' => 'sometimes|boolean',
             'notes' => 'nullable|string',
             'school_class_id' => 'sometimes|exists:school_classes,id',
 

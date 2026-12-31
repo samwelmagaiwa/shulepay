@@ -1393,6 +1393,7 @@ import { useSchoolsStore } from '@/stores/schools'
 import { useSchoolStore } from '@/stores/school'
 import api from '@/services/api'
 import studentDraftService from '@/services/studentDraftService'
+import { preparePhoto } from '@/utils/photo'
 
 const { t } = useI18n()
 
@@ -1420,6 +1421,7 @@ const submitError   = ref('')
 const errors        = ref({})
 const photoPreview  = ref(null)
 const photoFile     = ref(null)
+const photoRemoved = ref(false)
 const photoInput    = ref(null)
 const academicYears = ref([])
 const terms         = ref([])
@@ -1902,18 +1904,22 @@ watch(primaryFeeClassTier, () => {
 })
 
 // ── Photo ─────────────────────────────────────────────────────────────────────
-function onPhotoChange(e) {
+async function onPhotoChange(e) {
   const file = e.target.files[0]
   if (!file) return
-  if (file.size > 2 * 1024 * 1024) {
+  const photo = await preparePhoto(file)
+  if (!photo) {
+    e.target.value = ''
     alert(t('students.photoTooLarge'))
     return
   }
-  photoFile.value    = file
-  photoPreview.value = URL.createObjectURL(file)
+  photoFile.value    = photo
+  photoRemoved.value = false
+  photoPreview.value = URL.createObjectURL(photo)
 }
 
 function removePhoto() {
+  photoRemoved.value = true
   photoFile.value    = null
   photoPreview.value = null
   if (photoInput.value) photoInput.value.value = ''
@@ -2524,6 +2530,7 @@ async function submitEdit() {
     }
 
     if (photoFile.value) fd.append('photo', photoFile.value)
+    else if (photoRemoved.value) fd.append('remove_photo', 1)
     fd.append('_method', 'PUT')
 
     await api.post(`/students/${props.editStudentId}/full`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
@@ -2584,6 +2591,7 @@ function resetForm() {
   step.value = 1
   photoPreview.value = null
   photoFile.value    = null
+  photoRemoved.value = false
   errors.value       = {}
   submitError.value  = ''
   districts.value    = []

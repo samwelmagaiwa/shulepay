@@ -43,7 +43,7 @@
               <CCol sm="6"><CFormInput v-model="form.emergency_phone" size="sm" type="tel" :label="t('identity.fields.emergencyPhone')" :placeholder="person.profile.emergency_phone || ''" maxlength="20" /></CCol>
               <CCol sm="6">
                 <label class="form-label">{{ t('identity.fields.photo') }}</label>
-                <input type="file" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp" @change="photo = $event.target.files[0] || null" />
+                <input type="file" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp" @change="choosePhoto" />
               </CCol>
               <CCol xs="12" class="text-end"><CButton color="primary" variant="outline" size="sm" type="submit" :disabled="busy">{{ t('common.save') }}</CButton></CCol>
             </CRow>
@@ -70,6 +70,7 @@ import XGrid from '@/components/XGrid.vue'
 import identity from '@/services/identity'
 import { BLOOD_GROUPS, STATUS_PILL } from '@/utils/identityRoles'
 import { readPhoto, typedFace } from '@/utils/identityFace'
+import { preparePhoto } from '@/utils/photo'
 import { useNotify } from '@/composables/useNotify'
 
 const props = defineProps({
@@ -111,6 +112,12 @@ const eventColumns = computed(() => [
   { key: 'user_name', label: t('identity.audit.user'), w: '1fr' },
   { key: 'created_at', label: t('identity.audit.time'), w: '1.3fr', value: (e) => new Date(e.created_at).toLocaleString() },
 ])
+
+async function choosePhoto(event) {
+  const file = event.target.files[0] || null
+  // A file the browser cannot read goes as it is, so the server can say what is wrong with it.
+  photo.value = file && (await preparePhoto(file) || file)
+}
 
 async function load() {
   const id = props.id
