@@ -149,7 +149,7 @@ enum UserRole: string
     /** Roles that approve, suspend and revoke ID cards and design them. */
     public static function identityApprovers(): array
     {
-        return [...self::adminStaff(), ...self::schoolHeads()];
+        return [...self::adminStaff(), ...self::schoolHeads(), ...self::academicCoordinators()];
     }
 
     /** Roles that create and maintain the school's classes. */

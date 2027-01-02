@@ -1,7 +1,7 @@
 // Mirrors UserRole::identity*() on the server, which is what actually enforces access.
 export const IDENTITY_VIEWERS = ['superadmin', 'owner', 'accountant', 'head_teacher', 'headmaster', 'academic_pri', 'academic_sec']
 export const IDENTITY_MANAGERS = ['superadmin', 'owner', 'accountant', 'academic_pri', 'academic_sec']
-export const IDENTITY_APPROVERS = ['superadmin', 'owner', 'head_teacher', 'headmaster']
+export const IDENTITY_APPROVERS = ['superadmin', 'owner', 'head_teacher', 'headmaster', 'academic_pri', 'academic_sec']
 
 export const IDENTITY_SIGNERS = ['head_teacher', 'headmaster']
 

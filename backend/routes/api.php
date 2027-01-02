@@ -88,6 +88,7 @@ use App\Http\Controllers\Superadmin\SuperadminUserController;
 use App\Http\Controllers\Transport\FuelLogController;
 use App\Http\Controllers\Transport\TransportController;
 use App\Http\Controllers\Transport\VehicleDocumentController;
+use App\Http\Middleware\EnsureIdentityPermission;
 use App\Http\Middleware\EnsureSchoolSelected;
 use Illuminate\Support\Facades\Route;
 
@@ -259,7 +260,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Identity & ID cards. Three levels: look, prepare, approve (see UserRole::identity*).
     // Decisions live under their own path: two routes sharing one URI would silently replace each other.
-    Route::prefix('identity')->middleware(EnsureSchoolSelected::class)->group(function () {
+    Route::prefix('identity')->middleware([EnsureSchoolSelected::class, EnsureIdentityPermission::class])->group(function () {
         Route::middleware('role:'.UserRole::guard(UserRole::identityViewers()))->group(function () {
             Route::get('dashboard', [IdentityController::class, 'dashboard']);
             Route::get('people', [IdentityController::class, 'index']);
@@ -286,9 +287,11 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('signature', [IdentitySignatureController::class, 'show']);
             Route::post('signature', [IdentitySignatureController::class, 'store'])->middleware('throttle:10,1');
             Route::delete('signature', [IdentitySignatureController::class, 'destroy']);
+            // Signing a card that was approved without this head's signature.
+            Route::post('approvals/sign', [IdentityCardController::class, 'act'])->defaults('action', 'sign');
         });
         Route::middleware('role:'.UserRole::guard(UserRole::identityApprovers()))->group(function () {
-            Route::post('approvals/{action}', [IdentityCardController::class, 'act'])->whereIn('action', ['approve', 'reject', 'sign', 'suspend', 'reactivate', 'revoke']);
+            Route::post('approvals/{action}', [IdentityCardController::class, 'act'])->whereIn('action', ['approve', 'reject', 'suspend', 'reactivate', 'revoke']);
             Route::post('templates', [IdentityTemplateController::class, 'store']);
             Route::put('templates/{template}', [IdentityTemplateController::class, 'update']);
             Route::delete('templates/{template}', [IdentityTemplateController::class, 'destroy']);

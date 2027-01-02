@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Superadmin;
 
 use App\Http\Controllers\Controller;
 use App\Services\AuditLogger;
+use App\Support\IdentityPermissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Spatie\Permission\Models\Permission;
@@ -44,6 +45,7 @@ class RolePermissionController extends Controller
             'SMS' => ['sms.send'],
             'Users' => ['users.view', 'users.create', 'users.edit', 'users.delete'],
             'Schools' => ['schools.view', 'schools.create', 'schools.edit', 'schools.delete'],
+            'Identity Cards' => IdentityPermissions::ALL,
             'Audit Log' => ['audit.view'],
             'Access' => ['multi_school'],
         ];

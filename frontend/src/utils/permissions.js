@@ -38,6 +38,7 @@ const MODULE_KEYS = {
   SMS: 'permissionLabels.moduleSms',
   Users: 'nav.userManagement',
   Schools: 'nav.schools',
+  'Identity Cards': 'nav.identity',
   'Audit Log': 'nav.audit',
   Access: 'permissionLabels.moduleAccess',
 }
